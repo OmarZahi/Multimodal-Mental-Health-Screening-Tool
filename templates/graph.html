@@ -1,0 +1,60 @@
+{% include "layout.html" %}
+
+<div class="container mt-5">
+    <h3>T-score Graph and Details</h3>
+    <div class="card text-center mt-3">
+        <div class="card-body">
+            <img src="/graph_image" alt="Symptom T-Scores Graph" style="max-width:100%;">
+        </div>
+    </div>
+
+    <div class="mt-3">
+        <button class="btn btn-outline-primary" type="button" id="viewScoresButton">View Current Scores & Explanations</button>
+        <div id="scoresDisplay" style="display:none; margin-top: 10px;">
+            <!-- Scores and explanations will be displayed here -->
+        </div>
+    </div>
+</div>
+
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+      const viewScoresButton = document.getElementById("viewScoresButton");
+      const scoresDisplay = document.getElementById("scoresDisplay");
+
+      viewScoresButton.onclick = function () {
+          fetch('/current_scores')
+              .then(response => {
+                  if (!response.ok) {
+                      throw new Error("Network response was not ok");
+                  }
+                  return response.json();
+              })
+              .then(data => {
+                  if (data.error) {
+                      scoresDisplay.innerHTML = "<p>No details available.</p>";
+                      scoresDisplay.style.display = 'block';
+                      return;
+                  }
+
+                  let scoresHtml = '<h4>Current Symptom Scores (Sum to 100):</h4><ul>';
+                  for (const symptom in data) {
+                      scoresHtml += `<li><strong>${symptom}:</strong> ${data[symptom].score.toFixed(2)}%</li>`;
+                      scoresHtml += '<ul>';
+                      data[symptom].items.forEach(itemDetail => {
+                          scoresHtml += `<li><em>Item:</em> ${itemDetail.item} (Score: ${itemDetail.score}), <em>Reason:</em> ${itemDetail.explanation}</li>`;
+                      });
+                      scoresHtml += '</ul>';
+                  }
+                  scoresHtml += '</ul>';
+                  scoresDisplay.innerHTML = scoresHtml;
+                  scoresDisplay.style.display = 'block';
+                  scoresDisplay.scrollIntoView({ behavior: 'smooth' });
+              })
+              .catch(error => {
+                  console.error('Error fetching scores:', error);
+                  scoresDisplay.innerHTML = "<p>An error occurred while fetching scores.</p>";
+                  scoresDisplay.style.display = 'block';
+              });
+      };
+  });
+</script>
