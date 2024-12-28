@@ -3,7 +3,6 @@
 import os
 from typing import List
 
-# ---- File loaders from langchain_community (pip install langchain_community) ----
 try:
     from langchain_community.document_loaders import TextLoader, PyPDFLoader
 except ImportError:
@@ -11,136 +10,138 @@ except ImportError:
 
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
-# ---- Ollama for embeddings (pip install ollama) ----
-from embedding import OllamaEmbeddingFunction
-
-# ---- ChromaDB (pip install chromadb) ----
 import chromadb
 from chromadb.config import Settings
 
+# Import the new embedding function (single string -> single vector)
+from embedding import OllamaEmbeddingFunction
+
 ###############################################################################
-# 1. Initialize or connect to Chroma
+# 1. Ensure local folder structure for Chroma
 ###############################################################################
 if not os.path.exists("chroma_db_dir"):
     os.makedirs("chroma_db_dir")
 
+###############################################################################
+# 2. Create a Chroma client
+###############################################################################
 client = chromadb.Client(
     Settings(persist_directory="chroma_db_dir")
 )
 
 ###############################################################################
-# 2. Create separate collections
+# 3. Create one global embedding function instance
 ###############################################################################
-conversation_collection = client.get_or_create_collection(name="conversation_data")
-inventory_collection = client.get_or_create_collection(name="inventory_data")
-patient_collection = client.get_or_create_collection(name="patient_data")
+embedding_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
 
 ###############################################################################
-# 3. Ollama embedding helper function
+# 4. Create separate collections with the correct embedding function
+#    per the new Chroma 0.4.16+ signature.
+###############################################################################
+conversation_collection = client.get_or_create_collection(
+    name="conversation_data",
+    embedding_function=embedding_fn
+)
+
+inventory_collection = client.get_or_create_collection(
+    name="inventory_data",
+    embedding_function=embedding_fn
+)
+
+patient_collection = client.get_or_create_collection(
+    name="patient_data",
+    embedding_function=embedding_fn
+)
+
+###############################################################################
+# 5. Helper to embed text with Ollama (a single string -> single vector)
 ###############################################################################
 def embed_text_with_ollama(text: str) -> List[float]:
     """
-    Uses Ollama with the 'nomic-embed-text' model to embed a single piece of text.
-    Returns a list of floats (the embedding vector).
+    Reuse the same OllamaEmbeddingFunction instance.
     """
-    # text must be a string
-    if not text.strip():
-        return []
-    embedding_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
-    embeddings = embedding_fn([text])  # Pass as a list
-    return embeddings[0] if embeddings else []
+    return embedding_fn(text)
 
 ###############################################################################
-# 4. Generic function to load, chunk, embed, store in a collection
+# 6. Generic function to load, split, embed, store in a collection
 ###############################################################################
-def load_embed_store(
-    file_path: str,
-    collection,
-    chunk_size: int = 1000,
-    chunk_overlap: int = 200
-):
+def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_overlap: int = 200):
     """
-    Loads a file (text or PDF), splits into chunks, embeds each chunk with Ollama,
-    and adds to the given Chroma collection.
+    Loads a file (text or PDF), splits into chunks, 
+    embeds each chunk as a single vector, and stores them in Chroma.
     """
-    # Choose loader based on file extension
     if file_path.lower().endswith(".pdf"):
         loader = PyPDFLoader(file_path)
     else:
-        # fallback to TextLoader
         loader = TextLoader(file_path)
 
-    # Load docs
     docs = loader.load()
+    if not docs:
+        print(f"[INFO] No text found in '{file_path}'. Skipping chunking.")
+        return
 
-    # Split
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=chunk_size,
-        chunk_overlap=chunk_overlap
-    )
+    text_splitter = RecursiveCharacterTextSplitter(chunk_size=chunk_size, chunk_overlap=chunk_overlap)
     chunks = text_splitter.split_documents(docs)
 
-    # Embed & store each chunk
+    stored_count = 0
     for i, chunk in enumerate(chunks):
         content = chunk.page_content.strip()
         if not content:
             continue
+
         embedding = embed_text_with_ollama(content)
         if not embedding:
-            continue  # Skip if embedding failed or empty
+            continue
 
         doc_id = f"{os.path.basename(file_path)}-{i}"
-
-        # Add to Chroma
         collection.add(
             documents=[content],
             metadatas=[{"source": file_path}],
             ids=[doc_id],
-            embeddings=[embedding]
+            embeddings=[embedding]  # must be a list of embeddings
         )
+        stored_count += 1
 
-    print(f"[INFO] Loaded & stored {len(chunks)} chunks from '{file_path}' into collection '{collection.name}'.")
+    print(f"[INFO] Loaded & stored {stored_count} chunks from '{file_path}' into collection '{collection.name}'.")
 
 ###############################################################################
-# 5. Initialize all data (conversation, inventory, patient) in their own collections
+# 7. Initialize all data at startup
 ###############################################################################
 def initialize_ollama_rag_data():
     """
-    Call this once at startup (or whenever the data changes)
-    to load & embed three data files into separate Chroma collections.
+    Loads/embeds/stores three data files into their respective Chroma collections.
     Adjust the file paths as needed.
     """
     conversation_path = "data/conversation_data.txt"
-    inventory_path = "data/IDAS.txt"      # or "data/IDAS.pdf"
+    inventory_path = "data/IDAS.txt"
     patient_path = "data/patient_data.txt"
 
-    # 1) Conversation data
+    # conversation_data
     if os.path.exists(conversation_path):
         load_embed_store(conversation_path, conversation_collection)
     else:
         print(f"[WARN] {conversation_path} not found. Skipping...")
 
-    # 2) Inventory data
+    # inventory_data
     if os.path.exists(inventory_path):
         load_embed_store(inventory_path, inventory_collection)
     else:
         print(f"[WARN] {inventory_path} not found. Skipping...")
 
-    # 3) Patient data
+    # patient_data
     if os.path.exists(patient_path):
         load_embed_store(patient_path, patient_collection)
     else:
         print(f"[WARN] {patient_path} not found. Skipping...")
 
 ###############################################################################
-# 6. Query function (using Ollama for the user query embedding)
+# 8. Query function (using Ollama embeddings)
 ###############################################################################
 def query_collection_ollama(query: str, collection_name: str, k: int = 3) -> List[str]:
     """
-    Embeds 'query' with Ollama, searches the specified Chroma collection,
-    and returns the top-k documents as a list of strings.
+    Embeds 'query' as a single vector with Ollama, searches the specified collection,
+    returns top-k documents as a list of strings.
     """
-    # pick the collection
     if collection_name == "conversation_data":
         col = conversation_collection
     elif collection_name == "inventory_data":
@@ -150,21 +151,11 @@ def query_collection_ollama(query: str, collection_name: str, k: int = 3) -> Lis
     else:
         raise ValueError(f"Unknown collection: {collection_name}")
 
-    # Embed the query
-    embedding_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
-    embeddings = embedding_fn([query])  # Pass as a list
-    query_vector = embeddings[0] if embeddings else []
-
+    query_vector = embed_text_with_ollama(query)
     if not query_vector:
         return []
 
-    # Query Chroma
-    results = col.query(
-        query_embeddings=[query_vector],
-        n_results=k
-    )
-
+    results = col.query(query_embeddings=[query_vector], n_results=k)
     if results and "documents" in results and len(results["documents"]) > 0:
-        docs = results["documents"][0]
-        return docs  # List[str]
+        return results["documents"][0]  # list of doc strings
     return []

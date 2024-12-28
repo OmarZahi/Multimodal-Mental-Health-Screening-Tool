@@ -2,44 +2,26 @@
 
 import json
 import warnings
-from collections import defaultdict  # Ensure defaultdict is imported
+from collections import defaultdict
 from fuzzywuzzy import process
 
 warnings.filterwarnings("ignore", message="Using slow pure-python SequenceMatcher.*")
 
 # ---- Chroma and RAG Pipeline ----
-import chromadb
-from chromadb.config import Settings
-from rag_pipeline import query_collection_ollama, embed_text_with_ollama, inventory_collection
-
-# ---- Ollama Embedding ----
-from embedding import OllamaEmbeddingFunction
-
-# ---- Initialize Chroma Client for inventory_data ----
-client = chromadb.Client(
-    Settings(persist_directory="chroma_db_dir")
+from rag_pipeline import (
+    query_collection_ollama,
+    embed_text_with_ollama,
+    inventory_collection
 )
-# Assuming inventory_collection is already created in rag_pipeline.py
-# If not, ensure it's created here as well
-# inventory_collection = client.get_or_create_collection(name="inventory_data")
 
-# ---- Initialize Embedding Function ----
-embedding_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
-
+# ---- Ollama Embedding (unused directly here, but for reference) ----
+from embedding import OllamaEmbeddingFunction
 
 def fetch_inventory_items() -> dict:
     """
-    Fetches all IDAS items from the inventory_data collection.
-    Assumes each document is a JSON with "symptom" and "items" fields.
-    Example document:
-    {
-        "symptom": "General Depression",
-        "items": [
-            "I feel sad",
-            "I have lost interest in activities",
-            "I feel hopeless"
-        ]
-    }
+    Fetch all IDAS items from the inventory_data collection by
+    querying "List all IDAS items." Each doc is assumed to be JSON with
+    "symptom" and "items" fields.
     """
     query = "List all IDAS items."
     inventory_docs = query_collection_ollama(query, "inventory_data", k=100)
@@ -55,11 +37,9 @@ def fetch_inventory_items() -> dict:
             continue
     return inventory_items
 
-
 def initialize_scores(inventory_items: dict):
     """
-    Initializes scores for 1. Symptoms 2. Items.
-    Calculates the maximum possible score of each symptom.
+    Initializes scores for items and symptoms, plus maximum possible for each symptom.
     """
     item_scores = {item: 0 for items in inventory_items.values() for item in items}
     symptom_scores = {symptom: 0 for symptom in inventory_items.keys()}
@@ -68,19 +48,18 @@ def initialize_scores(inventory_items: dict):
         max_symptom_scores[symptom] = len(items) * 5
     return item_scores, symptom_scores, max_symptom_scores
 
-
 def update_scores(item_scores, symptom_scores, ai_response, reverse_keyed_items,
-                 item_to_symptoms, max_symptom_scores, match_threshold=80):
+                  item_to_symptoms, max_symptom_scores, match_threshold=80):
     """
     ai_response: list of dicts, e.g.:
-    [
-      {
-        "item":"I feel depressed", 
-        "symptom":"General Depression",
-        "score":3,
-        "explanation":"..."
-      }
-    ]
+        [
+          {
+            "item": "I feel depressed", 
+            "symptom": "General Depression",
+            "score": 3,
+            "explanation": "..."
+          }
+        ]
     """
     for entry in ai_response:
         if not isinstance(entry, dict):
@@ -89,7 +68,8 @@ def update_scores(item_scores, symptom_scores, ai_response, reverse_keyed_items,
         symptom = entry.get("symptom")
         score = entry.get("score", 0)
 
-        if not all([item, symptom, score]):
+        # Basic checks
+        if not (item and symptom):
             continue
 
         # Attempt fuzzy match item
@@ -97,72 +77,56 @@ def update_scores(item_scores, symptom_scores, ai_response, reverse_keyed_items,
         if match_score >= match_threshold:
             item = matched_item
         else:
-            # If no match but the symptom is known, add the new item dynamically
+            # If no match but symptom known, add new item
             if symptom in item_to_symptoms:
-                # Add the new item to the inventory
                 item_scores[item] = 0
                 item_to_symptoms[item].append(symptom)
                 max_symptom_scores[symptom] += 5
 
-                # Add to Chroma inventory collection
+                # Also add it to the Chroma inventory
                 doc_id = f"new_item-{item}"
-                embedding = embed_text_with_ollama(item)
+                emb = embed_text_with_ollama(item)
                 inventory_collection.add(
                     documents=[json.dumps({"symptom": symptom, "items": [item]})],
                     metadatas=[{"source": "dynamic_addition"}],
                     ids=[doc_id],
-                    embeddings=[embedding]
+                    embeddings=[emb]
                 )
             else:
                 continue
 
+        # Make sure the matched item is actually under that symptom
         if symptom not in item_to_symptoms.get(item, []):
             continue
 
-        try:
-            score = int(score)
-            if 1 <= score <= 5:
-                # Reverse-key logic
-                if item in reverse_keyed_items:
-                    score = 6 - score
-                item_scores[item] = score
-        except ValueError:
-            pass
+        # Range check 1-5
+        if isinstance(score, int) and 1 <= score <= 5:
+            # Reverse-key logic
+            if item in reverse_keyed_items:
+                score = 6 - score
+            item_scores[item] = score
 
-    # Recompute symptom_scores
-    for symptom in symptom_scores:
-        associated_items = [
-            itm for itm in item_to_symptoms
-            if symptom in item_to_symptoms[itm]
-        ]
-        symptom_scores[symptom] = sum(item_scores.get(itm, 0) for itm in associated_items)
+    # Recompute symptom-level sums
+    for s in symptom_scores:
+        associated_items = [it for it in item_to_symptoms if s in item_to_symptoms[it]]
+        symptom_scores[s] = sum(item_scores.get(it, 0) for it in associated_items)
 
     return item_scores, symptom_scores, max_symptom_scores
 
-
 def score_conversation(conversation_text, scoring_model_client, inventory_collection):
     """
-    Call your 'scoring' model with the full conversation to produce item-symptom scores.
-    The model is external, so we do not run anything locally.
+    Calls the 'scoring' model with the full conversation to produce item-symptom scores.
+    
+    NOTE: Now Nemo is the scoring model, so we changed to something like
+      model="nvidia/nemo-largemodel-3b" (placeholder name).
     """
-    # Fetch current inventory from Chroma
     inventory_items = fetch_inventory_items()
-
     if not inventory_items:
         return []
 
-    # Initialize scores
-    item_scores, symptom_scores, max_symptom_scores = initialize_scores(inventory_items)
-
-    # Map items to symptoms
-    item_to_symptoms = defaultdict(list)
-    for symptom, items in inventory_items.items():
-        for item in items:
-            item_to_symptoms[item].append(symptom)
-
-    # Prepare scoring prompt
-    gemma_prompt = f'''
-You are analyzing a patient's conversation for mental health symptoms.
+    # Build a prompt for Nemo
+    scoring_prompt = f"""
+You are analyzing a patient's conversation for mental health symptoms using the Nemo model.
 
 Instructions:
 - If user indicates symptoms, match them to closest IDAS items.
@@ -178,13 +142,13 @@ Conversation:
 {conversation_text}
 
 JSON only.
-'''
+"""
 
-    messages = [{"role": "user", "content": gemma_prompt}]
-    for _attempt in range(3):
+    messages = [{"role": "user", "content": scoring_prompt}]
+    for attempt in range(3):
         try:
             response = scoring_model_client.chat.completions.create(
-                model="google/gemma-2-9b-it",  
+                model="nvidia/llama-3.1-nemotron-70b-instruct", 
                 messages=messages,
                 temperature=0.3,
                 top_p=0.9,
@@ -192,24 +156,26 @@ JSON only.
                 stream=False
             )
             complete_content = response.choices[0].message.content.strip()
-
-            # Attempt to parse JSON
             json_output = json.loads(complete_content)
+
+            # Must be a list of dicts
             if not isinstance(json_output, list):
                 return []
             valid_ai_scores = []
             for entry in json_output:
+                # minimal validation
                 if (isinstance(entry, dict) and
                     "item" in entry and
                     "symptom" in entry and
                     "score" in entry and
                     "explanation" in entry and
-                    entry["symptom"] in inventory_items and
                     isinstance(entry["score"], int) and
                     1 <= entry["score"] <= 5):
                     valid_ai_scores.append(entry)
+
             return valid_ai_scores
         except Exception as e:
-            print(f"[ERROR] Attempt {_attempt + 1} failed: {e}")
+            print(f"[ERROR] Nemo attempt {attempt + 1} failed: {e}")
             continue
+
     return []
