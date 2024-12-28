@@ -1,0 +1,9 @@
+fastapi
+uvicorn
+jinja2
+openai
+fuzzywuzzy
+python-Levenshtein  # Speeds up fuzzywuzzy
+chromadb
+matplotlib
+numpy
