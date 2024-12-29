@@ -48,7 +48,7 @@
   var userInput = document.getElementById("userInput");
   var chatHistory = document.getElementById("chatHistory");
 
-  // Render any existing messages
+  // Render existing messages
   Array.from(document.querySelectorAll('.chat-message')).forEach((msgDiv) => {
     var raw = msgDiv.getAttribute('data-fullmessage');
     if(raw) {
@@ -59,10 +59,10 @@
 
   var currentAIDiv = null;
 
-  // Handle inbound WebSocket messages
+  // Handle inbound WS messages (streaming)
   ws.onmessage = function(event) {
     var message = event.data;
-    // Start a new message chunk if needed
+    // If there's no active "assistant" div, create one
     if (!currentAIDiv) {
       currentAIDiv = document.createElement("div");
       currentAIDiv.className = "chat-message ai-response";
@@ -100,7 +100,7 @@
       chatHistory.scrollTop = chatHistory.scrollHeight;
       ws.send(message);
       userInput.value = "";
-      // Next inbound chunk goes to a new AI div
+      // Next inbound chunk is a new "assistant" div
       currentAIDiv = null;
     }
   };

@@ -37,9 +37,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 scoresDisplay.style.display = 'block';
                 return;
             }
-            let scoresHtml = '<h4>Current Symptom Scores (Sum to 100):</h4><ul>';
+            let scoresHtml = '<h4>Current Symptom Scores (0-100):</h4><ul>';
             for (const symptom in data) {
-                scoresHtml += `<li><strong>${symptom}:</strong> ${data[symptom].score.toFixed(2)}%</li>`;
+                let scoreVal = data[symptom].score.toFixed(2);
+                scoresHtml += `<li><strong>${symptom}:</strong> ${scoreVal}</li>`;
                 scoresHtml += '<ul>';
                 data[symptom].items.forEach(itemDetail => {
                     scoresHtml += `

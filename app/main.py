@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
-# RAG pipeline & scoring
+# RAG
 from rag_pipeline import (
     initialize_ollama_rag_data,
     query_collection_ollama,
@@ -18,6 +18,7 @@ from rag_pipeline import (
     conversation_collection,
     inventory_collection
 )
+# scoring
 from score_main import (
     score_conversation,
     update_scores,
@@ -25,267 +26,193 @@ from score_main import (
     initialize_scores
 )
 
-# Example LLM clients
 from openai import OpenAI
 
 ###############################################################################
-# 1. LLM Clients
-#    - Gemma for conversation (user <-> Gemma)
-#    - Nemo for scoring behind the scenes
+# 1) Nemo client
 ###############################################################################
-conversation_model_client = OpenAI(
+# Using one Nemo model for both conversation & scoring behind the scenes
+nemo_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"  # Gemma for chat
-)
-
-scoring_model_client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"   # Nemo for scoring
+    api_key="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"
 )
 
 ###############################################################################
-# 2. Initialize the RAG data
+# 2) Initialize RAG
 ###############################################################################
 initialize_ollama_rag_data()
 
-###############################################################################
-# 3. FastAPI & Jinja2
-###############################################################################
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
 ###############################################################################
-# 4. Storing conversation in Chroma
+# 3) Globals
 ###############################################################################
-def store_message_in_db(message_text: str, role: str, msg_id: str):
-    if not message_text.strip():
+chat_responses = []
+chat_log = []
+
+item_scores = {}
+symptom_scores = {}
+symptom_explanations = defaultdict(list)
+
+###############################################################################
+# 4) Helpers
+###############################################################################
+def store_message_in_db(text:str, role:str, msg_id:str):
+    if not text.strip():
         return
-    emb = embed_text_with_ollama(message_text)
+    emb = embed_text_with_ollama(text)
     conversation_collection.add(
-        documents=[message_text],
-        metadatas=[{"role": role}],
+        documents=[text],
+        metadatas=[{"role":role}],
         ids=[msg_id],
         embeddings=[emb]
     )
 
-def get_relevant_conversation(k: int = 9) -> str:
-    """
-    We use k=9 to avoid the "requested 100 but only have 9" warning from Chroma.
-    """
-    query = "Summarize the entire conversation."
-    docs = query_collection_ollama(query, "conversation_data", k=k)
+def get_relevant_conversation(k=9)->str:
+    docs = query_collection_ollama("Summarize the entire conversation.", "conversation_data", k=k)
     return "\n".join(docs)
 
 ###############################################################################
-# 5. Global conversation state
+# 5) Nemo instructions
 ###############################################################################
-chat_responses = []
-# Gemma conversation log: strictly user->assistant
-gemma_chat_log = []
-
-# Scoring data
-item_scores = {}
-symptom_scores = {}
-max_symptom_scores = {}
-symptom_explanations = defaultdict(list)
-
-###############################################################################
-# 6. Gemma instructions embedded in the first user message
-###############################################################################
-gemma_instructions = """
-You are a mental health screening assistant (Gemma). Respond with exactly ONE short sentence or question, never more.
-
-Rules:
-- Be brief, friendly, natural.
-- No disclaimers or external lines.
-- Ask open-ended questions, avoid yes/no.
-- If user mentions symptoms or feelings, gently acknowledge and ask open-ended follow-ups.
-- If user expresses suicidal thoughts, gently encourage them to share more (no external resources).
-- If user is vague, ask them openly in one short open-ended sentence.
-- Once everything is fully scored, end with a short warm acknowledgment.
+nemo_instructions = """
+You are Nemo, a mental health screening assistant in a psychological clinic.
+Respond with EXACTLY ONE short open-ended question or reflection each time.
+No disclaimers, no internal or scoring text. Just a gentle, single-sentence approach.
 """.strip()
 
-gemma_greeting = """
-[Internal Note: Do not include this note in your response.]
+nemo_greeting = """
+[Internal Note: do not show me in the output]
 
-Open with a short, warm greeting that encourages the user to share more.
-No disclaimers or external lines, just a greeting.
+Open with a short greeting that invites the user to describe their feelings or symptoms more.
 """.strip()
 
-###############################################################################
-# 7. Home page
-###############################################################################
 @app.get("/", response_class=HTMLResponse)
-async def chat_page(request: Request):
-    return templates.TemplateResponse(
-        "home.html",
-        {"request": request, "chat_responses": chat_responses}
-    )
+async def homepage(request: Request):
+    return templates.TemplateResponse("home.html", {"request": request, "chat_responses": chat_responses})
 
 ###############################################################################
-# 8. WebSocket: user <-> Gemma, Nemo behind the scenes for scoring
+# 6) WebSocket
 ###############################################################################
 @app.websocket("/ws")
 async def chat(websocket: WebSocket):
     await websocket.accept()
 
-    global chat_responses, gemma_chat_log
-    global item_scores, symptom_scores, max_symptom_scores, symptom_explanations
-
-    # We'll store any extra "prompt" from Nemo that Gemma should mention
-    pending_nemo_prompt = ""
+    global chat_responses, chat_log
+    global item_scores, symptom_scores, symptom_explanations
 
     try:
         while True:
-            # 1) Receive user message
-            user_input = await websocket.receive_text()
-            chat_responses.append(user_input)
-            user_msg_id = f"user-{len(chat_responses)}"
+            user_msg = await websocket.receive_text()
+            chat_responses.append(user_msg)
+            msg_id = f"user-{len(chat_responses)}"
 
-            # 2) If it's the first user message, embed instructions & greeting
-            if not gemma_chat_log:
-                combined_msg = (
-                    f"{gemma_instructions}\n\n"
-                    f"{gemma_greeting}\n\n"
-                    f"User says: {user_input}"
-                )
-                gemma_chat_log.append({"role": "user", "content": combined_msg})
-                store_message_in_db(combined_msg, "user", user_msg_id)
+            if not chat_log:
+                first_msg = f"{nemo_instructions}\n\n{nemo_greeting}\n\nUser says: {user_msg}"
+                chat_log.append({"role":"user","content": first_msg})
+                store_message_in_db(first_msg, "user", msg_id)
             else:
-                # Subsequent user messages
-                gemma_chat_log.append({"role": "user", "content": user_input})
-                store_message_in_db(user_input, "user", user_msg_id)
+                chat_log.append({"role":"user","content":user_msg})
+                store_message_in_db(user_msg, "user", msg_id)
 
-            # 3) Gemma responds
-            #    If Nemo had some extra text to mention, we'll append it after we get Gemma's raw response
-            response = conversation_model_client.chat.completions.create(
-                model="google/gemma-2-9b-it",  # Example gemma model
-                messages=gemma_chat_log,
-                temperature=0.1,   # must be > 0
+            # Nemo conversation
+            response = nemo_model_client.chat.completions.create(
+                model="nvidia/llama-3.1-nemotron-70b-instruct",
+                messages=chat_log,
+                temperature=0.1,
                 top_p=0.5,
                 max_tokens=100,
                 stream=True
             )
+            ai_reply = ""
+            async for chunk in stream_chunks(response):
+                # Filter out lines containing "Scoring (Internal Tracking)" or "internal" or "risk"
+                filtered_chunk = chunk
+                if "Scoring (Internal Tracking)" in filtered_chunk or "internal tracking" in filtered_chunk:
+                    filtered_chunk = filtered_chunk.replace("Scoring (Internal Tracking)","") \
+                                                 .replace("internal tracking","")
+                ai_reply += filtered_chunk
+                await websocket.send_text(filtered_chunk)
 
-            gemma_raw_response = ""
-            for chunk in response:
-                c = chunk.choices[0].delta.content
-                if c:
-                    gemma_raw_response += c
+            chat_responses.append(ai_reply)
+            chat_log.append({"role":"assistant","content":ai_reply})
 
-            # If Nemo has something to add, append it
-            if pending_nemo_prompt:
-                gemma_raw_response += f"\n{pending_nemo_prompt}"
-                pending_nemo_prompt = ""
+            # now do scoring
+            entire_conv = get_relevant_conversation()
+            ai_scores = score_conversation(entire_conv, nemo_model_client, inventory_collection)
+            print("[Chat] Nemo Scores =>", ai_scores)
 
-            # Send Gemma's final text to the user
-            await websocket.send_text(gemma_raw_response)
-            chat_responses.append(gemma_raw_response)
-            gemma_chat_log.append({"role": "assistant", "content": gemma_raw_response})
-
-            # 4) Nemo scoring behind the scenes
-            #    We save partial scores each time, so the T-Score graph is updated
-            conversation_text = get_relevant_conversation()
-            nemo_scores = score_conversation(conversation_text, scoring_model_client, inventory_collection)
-
-            if nemo_scores:
-                if not item_scores and not symptom_scores and not max_symptom_scores:
+            if ai_scores and len(ai_scores)>0:
+                # init if needed
+                if not item_scores and not symptom_scores:
                     inv_items = fetch_inventory_items()
-                    item_scores, symptom_scores, max_symptom_scores = initialize_scores(inv_items)
+                    item_scores, symptom_scores = initialize_scores(inv_items)
 
+                # Build item->sym map
                 inv_items = fetch_inventory_items()
-                item_to_symptoms = defaultdict(list)
-                for s, items in inv_items.items():
-                    for it in items:
-                        item_to_symptoms[it].append(s)
+                item_to_sym = defaultdict(list)
+                for s, its in inv_items.items():
+                    for it in its:
+                        item_to_sym[it].append(s)
 
-                # Actually update the item/symptom scores
-                item_scores, symptom_scores, max_symptom_scores = update_scores(
-                    item_scores,
-                    symptom_scores,
-                    nemo_scores,
+                item_scores, symptom_scores = update_scores(
+                    item_scores, symptom_scores, ai_scores,
                     reverse_keyed_items=[],
-                    item_to_symptoms=item_to_symptoms,
-                    max_symptom_scores=max_symptom_scores
+                    item_to_symptoms=item_to_sym
                 )
+                # gather explanations
+                for entry in ai_scores:
+                    s_ = entry["symptom"]
+                    it_ = entry["item"]
+                    sc_ = entry["score"]
+                    ex_ = entry["explanation"]
+                    symptom_explanations[s_].append({"item":it_,"score":sc_,"explanation":ex_})
 
-                # Collect explanations
-                for entry in nemo_scores:
-                    s = entry["symptom"]
-                    sc = entry["score"]
-                    it = entry["item"]
-                    e = entry.get("explanation", "")
-                    symptom_explanations[s].append({
-                        "item": it,
-                        "score": sc,
-                        "explanation": e
-                    })
-
-                # Check if everything is scored
-                all_items_scored = all(val > 0 for val in item_scores.values())
-                if not all_items_scored:
-                    # Nemo says we need more info about some symptoms
-                    unscored_items = [it for it, val in item_scores.items() if val == 0]
-                    unscored_symptoms = set()
-                    for it in unscored_items:
-                        if it in item_to_symptoms:
-                            for sy in item_to_symptoms[it]:
-                                unscored_symptoms.add(sy)
-
-                    if unscored_symptoms:
-                        # We'll store Nemo's note in pending_nemo_prompt
-                        # So next time the user messages, Gemma can mention it
-                        pending_nemo_prompt = (
-                            f"[Nemo: We still need info about {', '.join(unscored_symptoms)}."
-                            " Please ask one short open-ended question.]"
-                        )
-                else:
-                    # All done scoring
-                    pending_nemo_prompt = (
-                        "[Nemo: All items are scored. Give a short warm acknowledgment.]"
-                    )
-
-                # We also now SAVE partial scores so the /graph can show them
-                _save_current_scores(item_scores, symptom_scores, symptom_explanations)
-
-                # If you want to break conversation after everything is scored:
-                if all_items_scored:
-                    break
+                _save_scores(item_scores, symptom_scores, symptom_explanations)
+            else:
+                # write empty if not present
+                if not os.path.exists("symptom_scores.json"):
+                    _write_empty_scores()
 
     except Exception as e:
-        print("WebSocket error:", e)
+        print("[ERROR] WebSocket =>", e)
         await websocket.close()
 
+async def stream_chunks(resp):
+    for chunk in resp:
+        c = chunk.choices[0].delta.content
+        yield c
 
-###############################################################################
-# 9. Helpers to save partial or final scores
-###############################################################################
-def _save_current_scores(item_scores_dict, symptom_scores_dict, explanations_dict):
-    """
-    Save partial or final scores to JSON so the T-Score graph is updated.
-    """
-    total_score = sum(symptom_scores_dict.values())
-    if total_score > 0:
+def _save_scores(item_scores_dict, symptom_scores_dict, sym_expls):
+    total_ = sum(symptom_scores_dict.values())
+    if total_>0:
         for s in symptom_scores_dict:
-            symptom_scores_dict[s] = (symptom_scores_dict[s] / total_score) * 100
+            symptom_scores_dict[s] = (symptom_scores_dict[s]/total_)*100
     else:
         for s in symptom_scores_dict:
-            symptom_scores_dict[s] = 0
+            symptom_scores_dict[s]=0
 
-    with open('symptom_scores.json', 'w') as f:
+    with open("symptom_scores.json","w") as f:
         json.dump(symptom_scores_dict, f, indent=4)
 
-    symptom_details = {}
-    for s in explanations_dict:
-        symptom_details[s] = {
-            "score": symptom_scores_dict.get(s, 0),
-            "items": explanations_dict[s]
+    detail_map={}
+    for s in sym_expls:
+        detail_map[s] = {
+            "score": symptom_scores_dict.get(s,0),
+            "items": sym_expls[s]
         }
-    with open('symptom_details.json', 'w') as f:
-        json.dump(symptom_details, f, indent=4)
+    with open("symptom_details.json","w") as f:
+        json.dump(detail_map, f, indent=4)
+
+def _write_empty_scores():
+    with open("symptom_scores.json","w") as f:
+        json.dump({"No Data":0}, f, indent=4)
+    with open("symptom_details.json","w") as f:
+        json.dump({"error":"No details yet"}, f, indent=4)
 
 ###############################################################################
-# 10. Graph & Score endpoints
+# 7) Graph Endpoints
 ###############################################################################
 @app.get("/graph", response_class=HTMLResponse)
 async def graph(request: Request):
@@ -293,28 +220,40 @@ async def graph(request: Request):
 
 @app.get("/graph_image")
 async def graph_image():
-    # We load partial or final symptom_scores
     try:
-        with open('symptom_scores.json', 'r') as f:
-            current_scores = json.load(f)
+        with open("symptom_scores.json","r") as f:
+            scs = json.load(f)
     except:
-        current_scores = {"No Data": 0}
+        scs={"No Data":0}
 
-    symptoms = list(current_scores.keys())
-    scores = list(current_scores.values())
+    syms=list(scs.keys())
+    vals=list(scs.values())
 
-    plt.figure(figsize=(12, 6))
-    colors = plt.cm.Blues(np.linspace(0.4, 0.8, len(symptoms)))
-    plt.bar(symptoms, scores, color=colors)
+    color_bins=[]
+    for v in vals:
+        sc= v if isinstance(v,(int,float)) else 0
+        if sc<20:
+            color_bins.append("#d4f7d0") # minimal
+        elif sc<40:
+            color_bins.append("#a0f7c2") # mild
+        elif sc<60:
+            color_bins.append("#ffdd94") # moderate
+        elif sc<80:
+            color_bins.append("#ffb694") # severe
+        else:
+            color_bins.append("#ff6e6e") # very severe
+
+    plt.figure(figsize=(12,6))
+    plt.bar(syms,vals,color=color_bins)
     plt.xticks(rotation=90)
-    plt.xlabel('Symptoms')
-    plt.ylabel('Scores (Sum = 100)')
-    plt.title('Symptom Distribution (Partial or Final)')
-    plt.grid(axis='y', linestyle='--', alpha=0.7)
+    plt.xlabel("Symptoms")
+    plt.ylabel("Scores (0-100)")
+    plt.title("T-Score\n0-19=Min,20-39=Mild,40-59=Mod,60-79=Sev,80-100=VS")
+    plt.grid(axis='y',linestyle='--',alpha=0.7)
     plt.tight_layout()
 
-    buf = io.BytesIO()
-    plt.savefig(buf, format='png')
+    buf=io.BytesIO()
+    plt.savefig(buf,format="png")
     plt.close()
     buf.seek(0)
     return StreamingResponse(buf, media_type="image/png")
@@ -322,8 +261,8 @@ async def graph_image():
 @app.get("/current_scores")
 async def current_scores():
     try:
-        with open('symptom_details.json', 'r') as f:
-            details = json.load(f)
+        with open("symptom_details.json","r") as f:
+            details=json.load(f)
         return JSONResponse(content=details)
     except:
-        return JSONResponse(content={"error": "No details available"}, status_code=404)
+        return JSONResponse(content={"error":"No details available"}, status_code=404)
