@@ -300,6 +300,9 @@ def score_conversation_final(conversation_text: str) -> list:
         "4. 'explanation' => a short reason referencing direct user text only (no speculation).\n"
         "5. 'items' => a list of { 'snippet','item','explanation' }, with direct user snippet.\n"
         "6. No new categories outside the known IDAS.\n"
+        "7. Don't interpret things that wasn't directly mentioned. Stick with what is mentioned.\n"
+        "8. Don't overexaggerate the severity of the symptoms. Be optimized and balanced.\n"
+        "9. Consider well-being symptom if inferred in text. Don't neglect it\n"
         "If none => [] only."
     )
 
@@ -405,7 +408,7 @@ If no recognized => []
 ###############################################################################
 if __name__ == "__main__":
     # Example: read from "Patient.txt"
-    FILENAME = "Alissa.txt"
+    FILENAME = "Mayesha.txt"
     try:
         with open(FILENAME, "r", encoding="utf-8") as f:
             conversation_text = f.read()
