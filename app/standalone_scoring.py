@@ -408,7 +408,7 @@ If no recognized => []
 ###############################################################################
 if __name__ == "__main__":
     # Example: read from "Patient.txt"
-    FILENAME = "Mayesha.txt"
+    FILENAME = "Tim.txt"
     try:
         with open(FILENAME, "r", encoding="utf-8") as f:
             conversation_text = f.read()

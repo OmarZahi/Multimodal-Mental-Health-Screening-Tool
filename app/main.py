@@ -20,7 +20,7 @@ from rag_pipeline import (
 )
 # scoring
 from score_main import (
-    score_conversation,
+    score_conversation_final,
     update_scores,
     fetch_inventory_items,
     initialize_scores
@@ -140,7 +140,7 @@ async def chat(websocket: WebSocket):
 
             # now do scoring
             entire_conv = get_relevant_conversation()
-            ai_scores = score_conversation(entire_conv, nemo_model_client, inventory_collection)
+            ai_scores = score_conversation_final(entire_conv, nemo_model_client, inventory_collection)
             print("[Chat] Nemo Scores =>", ai_scores)
 
             if ai_scores and len(ai_scores)>0:
