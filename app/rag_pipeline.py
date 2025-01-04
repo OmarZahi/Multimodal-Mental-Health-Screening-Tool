@@ -14,8 +14,9 @@ from chromadb.config import Settings
 from embedding import OllamaEmbeddingFunction
 
 ###############################################################################
-# 1) Initialize or connect to Chroma
+# 1) Initialize or connect to Chroma (persist across runs)
 ###############################################################################
+# Ensure the directory exists
 if not os.path.exists("chroma_db_dir"):
     os.makedirs("chroma_db_dir")
 
@@ -83,6 +84,9 @@ def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_o
             embeddings=[emb]
         )
         stored_count += 1
+
+    # Persist to disk so changes remain after app restarts
+    #client.persist()
     print(f"[INFO] Loaded & stored {stored_count} chunks from '{file_path}' into collection '{collection.name}'.")
 
 ###############################################################################
@@ -94,7 +98,7 @@ def initialize_ollama_rag_data():
     Adjust file paths as needed.
     """
     conversation_path = "data/conversation_data.txt"
-    inventory_path = "data/IDAS_items.txt"  # Example file name for your IDAS items
+    inventory_path = "data/IDAS_items.txt"
     patient_path = "data/patient_data.txt"
 
     # conversation data
@@ -149,12 +153,10 @@ def fetch_inventory_items_from_db() -> Dict[str, List[str]]:
     Each doc is JSON like: {"symptom":"...","items":["item1","item2",...]}
     Return a dict: { symptom -> list of items }.
     """
-    # We'll embed a dummy vector or just pass zero. Then retrieve many results.
     dummy_emb = [0.0]*768
     results = inventory_collection.query(query_embeddings=[dummy_emb], n_results=9999)
     items_dict = {}
-    if results and "documents" in results and len(results["documents"])>0:
-        # 'results["documents"]' is a list of lists
+    if results and "documents" in results and len(results["documents"]) > 0:
         for doc_list in results["documents"]:
             for doc_str in doc_list:
                 try:
@@ -193,4 +195,29 @@ def add_new_item_to_inventory(symptom: str, new_item_text: str):
         ids=[doc_id],
         embeddings=[emb]
     )
+    # client.persist()
     print(f"[INFO] Added new item under '{symptom}': {new_item_text}")
+
+def get_patient_demographics_text() -> str:
+    """
+    Query the 'patient_data' collection to get the patient's demographic info.
+    Return it as a single text string. If none found, returns empty string.
+    """
+    # We'll do a simple query. If you have a specific patient_id, you could embed that in the prompt:
+    # For now, we just ask for "patient demographics."
+    query = "Show me the patient's demographics."
+    emb = embed_text_with_ollama(query)
+    if not emb:
+        return ""
+    results = patient_collection.query(query_embeddings=[emb], n_results=1)
+    if not results or "documents" not in results or len(results["documents"]) == 0:
+        return ""
+    # results["documents"] is a list of lists
+    docs = results["documents"][0] if len(results["documents"]) > 0 else []
+    if not docs:
+        return ""
+    # If the doc is JSON, we can parse or just return as string
+    # Suppose your patient_data.txt is JSON-like: {"patient_id":..., "gender":..., "race":...}
+    # We'll just join them if there's more than one chunk
+    text = "\n".join(docs)
+    return text.strip()

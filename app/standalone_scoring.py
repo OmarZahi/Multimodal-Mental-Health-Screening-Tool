@@ -20,7 +20,7 @@ IDAS_SYMPTOM_DESCRIPTIONS = {
     ),
     "Suicidality": (
         "Thoughts about death, as well as more specific thoughts or plans of killing "
-        "oneself. Possibly believing the world is better off without them."
+        "oneself. Possibly believing the world would be better off without them."
     ),
     "Insomnia": (
         "Reduced sleep quantity/quality; trouble falling asleep, frequent awakenings, "
@@ -86,7 +86,7 @@ IDAS_SYMPTOM_DESCRIPTIONS = {
     )
 }
 
-# Example known IDAS items (shortened). You can place your full items dictionary:
+# Example known IDAS items
 IDAS_SYMPTOM_ITEMS = {
     "General Depression": [
         "I do not have much of an appetite",
@@ -246,6 +246,7 @@ IDAS_SYMPTOM_ITEMS = {
         "I have to clean myself because I feel contaminated"
     ]
 }
+
 ###############################################################################
 # 2) Nemo-based LLM client
 ###############################################################################
@@ -267,7 +268,7 @@ def score_conversation_final(conversation_text: str) -> list:
         "explanation": "short reason from user text only",
         "items": [
           {
-            "snippet": "the exact user text excerpt, no extra",
+            "snippet": "the exact user text excerpt",
             "item": "the IDAS item or new item if not found",
             "explanation": "why matched"
           }
@@ -278,7 +279,6 @@ def score_conversation_final(conversation_text: str) -> list:
     If no recognized => []
     No disclaimers, no extra text, no code fences.
     """
-
     # Flatten the descriptions
     desc_text = ""
     for cat, desc in IDAS_SYMPTOM_DESCRIPTIONS.items():
@@ -300,9 +300,9 @@ def score_conversation_final(conversation_text: str) -> list:
         "4. 'explanation' => a short reason referencing direct user text only (no speculation).\n"
         "5. 'items' => a list of { 'snippet','item','explanation' }, with direct user snippet.\n"
         "6. No new categories outside the known IDAS.\n"
-        "7. Don't interpret things that wasn't directly mentioned. Stick with what is mentioned.\n"
-        "8. Don't overexaggerate the severity of the symptoms. Be optimized and balanced.\n"
-        "9. Consider well-being symptom if inferred in text. Don't neglect it\n"
+        "7. Don't interpret things that weren't directly mentioned. Stick with what is mentioned.\n"
+        "8. Don't overexaggerate the severity of the symptoms. Be balanced.\n"
+        "9. Consider well-being if relevant in text.\n"
         "If none => [] only."
     )
 
@@ -347,14 +347,14 @@ If no recognized => []
         response = scoring_model_client.chat.completions.create(
             model="nvidia/llama-3.1-nemotron-70b-instruct",
             messages=messages,
-            temperature=0.0,   # minimal creativity
+            temperature=0.0,
             top_p=0.6,
             max_tokens=2048,
             stream=False
         )
         content = response.choices[0].message.content.strip()
 
-        # Attempt to parse
+        # Attempt to parse JSON
         try:
             parsed = json.loads(content)
         except json.JSONDecodeError:
@@ -366,7 +366,6 @@ If no recognized => []
             print("[WARN] Output not a JSON array => returning [].")
             return []
 
-        # Quick shape validation
         final_res = []
         for obj in parsed:
             if (
@@ -376,12 +375,10 @@ If no recognized => []
                 and "explanation" in obj
                 and "items" in obj
             ):
-                # check symptom is in IDAS
                 s = obj["symptom"]
                 if s not in IDAS_SYMPTOM_ITEMS:
                     print(f"[WARN] LLM used invalid symptom: {s}")
                     continue
-                # items must be a list
                 items_list = obj["items"]
                 if not isinstance(items_list, list):
                     continue
@@ -407,15 +404,13 @@ If no recognized => []
 # 4) Example usage
 ###############################################################################
 if __name__ == "__main__":
-    # Example: read from "Patient.txt"
+    # Test with local file "Tim.txt"
     FILENAME = "Tim.txt"
     try:
         with open(FILENAME, "r", encoding="utf-8") as f:
             conversation_text = f.read()
 
         results = score_conversation_final(conversation_text)
-
         print("\nFinal JSON output:\n", json.dumps(results, indent=2))
-
     except FileNotFoundError:
         print(f"File not found: {FILENAME}")

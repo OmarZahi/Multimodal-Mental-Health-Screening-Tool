@@ -1,4 +1,4 @@
-IDAS = {
+IDAS_SYMPTOM_ITEMS = {
     "General Depression": [
         "I do not have much of an appetite",
         "I have little interest in my usual hobbies and activities",
@@ -157,8 +157,3 @@ IDAS = {
         "I have to clean myself because I feel contaminated"
     ]
 }
-
-REVERSE_KEYED_ITEMS = [
-    "I looked forward to things with enjoyment",
-    "I felt like I had a lot of energy"
-]
