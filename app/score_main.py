@@ -1,25 +1,11 @@
-# score_main.py
-
 import json
 from fuzzywuzzy import process
-
-# RAG pipeline references (if needed for add_new_item_to_inventory, etc.)
-from rag_pipeline import (
-    inventory_collection,
-    add_new_item_to_inventory,
-    embed_text_with_ollama,
-    fetch_inventory_items_from_db
-)
-
-from openai import OpenAI
+from rag_pipeline import add_new_item_to_inventory
 
 ###############################################################################
-# 1) IDAS SYMPTOM & DESCRIPTION Definitions (as functions)
+# 1) IDAS Symptom Definitions
 ###############################################################################
 def IDAS_SYMPTOM_DESCRIPTIONS():
-    """
-    Returns a dictionary of known IDAS symptom categories -> descriptions.
-    """
     return {
         "General Depression": (
             "Feelings of being down, miserable, and/or hopeless; difficulty recovering "
@@ -103,10 +89,6 @@ def IDAS_SYMPTOM_DESCRIPTIONS():
     }
 
 def IDAS_SYMPTOM_ITEMS():
-    """
-    Returns a dict: { "SymptomName": [list_of_possible_items], ... }
-    with your known IDAS items for each category.
-    """
     return {
         "General Depression": [
             "I do not have much of an appetite",
@@ -266,134 +248,65 @@ def IDAS_SYMPTOM_ITEMS():
             "I have to clean myself because I feel contaminated"
         ]
     }
-
-
 ###############################################################################
 # 2) Initialize & Update Scores
 ###############################################################################
-def initialize_scores(inventory_dict: dict):
-    """
-    Creates item_scores and symptom_scores from your dictionary: {symptom -> [items]}.
-    E.g. item_scores = { "I feel sad": 0, "I feel depressed": 0, ... }
-         symptom_scores = { "Dysphoria": 0, "General Depression": 0, ... }
-    """
+def initialize_scores(inventory_dict):
     item_scores = {}
     symptom_scores = {}
-    for symptom, items in inventory_dict.items():
+    max_possible = {}
+
+    for s, items in inventory_dict.items():
         for it in items:
             item_scores[it] = 0
-        symptom_scores[symptom] = 0
-    return item_scores, symptom_scores
+        symptom_scores[s] = 0
+        max_possible[s] = len(items)*5  # each item up to 5
+
+    return item_scores, symptom_scores, max_possible
 
 
 def update_scores(
     item_scores: dict,
     symptom_scores: dict,
     ai_response: list,
-    reverse_keyed_items: list,
-    item_to_symptoms: dict
+    item_to_symptoms: dict,
+    max_possible: dict
 ):
     """
-    ai_response: list of dicts, e.g.:
-      [
-        {
-          "symptom": "Dysphoria",
-          "item": "I feel sad",
-          "score": 3,  # (1..5)
-          "explanation": "Some reason from the LLM"
-        },
-        ...
-      ]
-
-    - We store partial item-level scores,
-    - If a new item is discovered => add to DB + item_scores + item_to_symptoms.
+    We trust the LLM's symptom label, no cross-symptom fuzzy matching.
+    ai_response => [ { 'symptom','item','score','explanation' }, ... ]
     """
     for entry in ai_response:
-        item = entry.get("item")
-        symptom = entry.get("symptom")
-        score = entry.get("score", 0)
+        symptom = entry.get("symptom","").strip()
+        raw_item = entry.get("item","").strip()
+        score_1to5 = entry.get("score",0)
 
-        if not (item and symptom):
+        if not symptom or not raw_item:
             continue
 
-        # Attempt fuzzy match with existing items
-        matched_item, match_score = process.extractOne(item, item_scores.keys()) if item_scores else (None, 0)
-        if match_score >= 80:
-            # Use the matched item
-            item = matched_item
+        # If new item, add it
+        if raw_item not in item_scores:
+            item_scores[raw_item] = 0
+            if raw_item not in item_to_symptoms:
+                item_to_symptoms[raw_item] = []
+            if symptom not in item_to_symptoms[raw_item]:
+                item_to_symptoms[raw_item].append(symptom)
+            # also store it in DB
+            add_new_item_to_inventory(symptom, raw_item)
         else:
-            # It's a new item => store in DB & local structures
-            add_new_item_to_inventory(symptom, item)
-            item_scores[item] = 0
-            if item not in item_to_symptoms:
-                item_to_symptoms[item] = []
-            if symptom not in item_to_symptoms[item]:
-                item_to_symptoms[item].append(symptom)
+            if symptom not in item_to_symptoms[raw_item]:
+                item_to_symptoms[raw_item].append(symptom)
 
-        # Reverse-coded logic
-        if item in reverse_keyed_items:
-            score = 6 - score
+        # clamp to 1..5
+        s_ = max(1, min(score_1to5,5))
+        item_scores[raw_item] = s_
 
-        # Clip or accept 1..5
-        if isinstance(score, int) and 1 <= score <= 5:
-            item_scores[item] = score
-        else:
-            # If out of range or non-int, clamp to [1..5]
-            item_scores[item] = max(1, min(score, 5)) if isinstance(score, int) else 1
-
-    # Recompute symptom-level sums
-    for s in symptom_scores.keys():
-        total = 0
+    # Recompute sums
+    for s in symptom_scores:
+        total=0
         for it, syms in item_to_symptoms.items():
             if s in syms:
-                total += item_scores.get(it, 0)
+                total += item_scores.get(it,0)
         symptom_scores[s] = total
 
     return item_scores, symptom_scores
-
-
-###############################################################################
-# 3) Example Usage (Optional Test)
-###############################################################################
-if __name__ == "__main__":
-    # Just an example test usage
-    base_items = IDAS_SYMPTOM_ITEMS()
-    item_scores, symptom_scores = initialize_scores(base_items)
-
-    # Suppose an AI response:
-    ai_mock = [
-      {
-        "symptom": "Dysphoria",
-        "item": "I feel depressed",
-        "score": 3,
-        "explanation": "User mentions feeling depressed or sad"
-      },
-      {
-        "symptom": "Social Anxiety",
-        "item": "I find it difficult to make eye contact with people",
-        "score": 4,
-        "explanation": "User anxious about social situations"
-      }
-    ]
-
-    # Build item->sym map from base_items
-    item_to_sym = {}
-    for s, items_list in base_items.items():
-        for it_ in items_list:
-            if it_ not in item_to_sym:
-                item_to_sym[it_] = []
-            item_to_sym[it_].append(s)
-
-    reverse_keyed_items = []
-
-    # Update scores
-    item_scores, symptom_scores = update_scores(
-        item_scores,
-        symptom_scores,
-        ai_mock,
-        reverse_keyed_items,
-        item_to_sym
-    )
-
-    print("Item scores:", item_scores)
-    print("Symptom scores:", symptom_scores)

@@ -1,1 +1,10 @@
-{"patient_id":"12345", "gender":"Male","culture":"Arab","race":"African-American", "age":"32","Socioeconomic Status (SES)":"poor","educataion level": "High education" "other_factors":"Has chronic headaches."}
+{
+  "patient_id": "12345",
+  "gender": "Male",
+  "culture": "Arab",
+  "race": "African-American",
+  "age": "32",
+  "Socioeconomic Status (SES)": "poor",
+  "education level": "High education",
+  "other_factors": "Has chronic headaches."
+}
