@@ -1,0 +1,158 @@
+{
+    "Dysphoria": {
+        "score": 10.0,
+        "items": [
+            {
+                "score": 70,
+                "explanation": "Indicated by the user's explicit statement of being 'distressed', which aligns with feelings of sadness and unhappiness characteristic of dysphoria.",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II Dysphoria item: 'I feel sad, blue, down, unhappy, miserable, and discouraged.'",
+                        "explanation": "Direct expression of distress, which is a core aspect of dysphoric feelings."
+                    }
+                ]
+            },
+            {
+                "score": 80,
+                "explanation": "User reports feeling distressed, indicating a sad or unhappy emotional state, potentially linked to pessimism about their social situation (being bullied at school).",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II Dysphoria item: 'Feeling sad, blue, down, unhappy, miserable, and discouraged'",
+                        "explanation": "Direct report of distress, aligning with feelings of sadness and unhappiness"
+                    },
+                    {
+                        "snippet": "They bully me",
+                        "item": "Contextual indicator of potential pessimism about social interactions (related to Dysphoria)",
+                        "explanation": "Negative social experience likely contributing to user's distressed state"
+                    }
+                ]
+            },
+            {
+                "score": 80,
+                "explanation": "User reports feeling distressed, indicating a sad or unhappy emotional state, which is a key characteristic of dysphoria.",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II Dysphoria item: 'Feeling sad, blue, down, unhappy, miserable, and discouraged'",
+                        "explanation": "Direct report of distress, aligning with feelings of sadness and unhappiness"
+                    }
+                ]
+            }
+        ]
+    },
+    "General Depression": {
+        "score": 0.0,
+        "items": [
+            {
+                "score": 40,
+                "explanation": "While not explicitly stated, the user's distress could imply a broader depressive mood, including potential feelings of hopelessness or pessimism about the future, though this is less direct than dysphoria.",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II General Depression item (inferred): 'I feel down, miserable, and/or hopeless.'",
+                        "explanation": "Distress can sometimes precede or accompany more profound depressive feelings, though the direct link here is speculative based on a single statement."
+                    }
+                ]
+            },
+            {
+                "score": 60,
+                "explanation": "User reports being 'distressed', indicating a negative emotional state, and attributes it to social relationships, which may imply feelings of misery or pessimism about interactions.",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II General Depression item: 'I feel miserable or unhappy'",
+                        "explanation": "Distressed implies a strong negative emotional state, aligning with feelings of misery"
+                    },
+                    {
+                        "snippet": "related to my friends to school",
+                        "item": "Social relationships contributing to negative emotions (custom item, related to General Depression's 'pessimism about the future' in social contexts)",
+                        "explanation": "Implication of social relationships causing distress may hint at pessimism about these interactions"
+                    }
+                ]
+            }
+        ]
+    },
+    "Ill Temper": {
+        "score": 12.0,
+        "items": [
+            {
+                "score": 30,
+                "explanation": "User's distress, while primarily attributed to negative emotions, could also imply irritability or anger, especially in the context of interpersonal relationships.",
+                "items": [
+                    {
+                        "snippet": "I am distressed actually",
+                        "item": "IDAS-II Ill Temper item: 'I feel irritable or angry'",
+                        "explanation": "Distress can sometimes manifest as irritability, though primarily indicates sadness here"
+                    }
+                ]
+            },
+            {
+                "score": 40,
+                "explanation": "While primarily distressed, the context of bullying might also suggest underlying anger or irritability, though not explicitly stated.",
+                "items": [
+                    {
+                        "snippet": "They bully me",
+                        "item": "Contextual indicator of potential anger or irritability (related to Ill Temper)",
+                        "explanation": "Victimization can sometimes evoke feelings of anger, though the user's primary response is distress"
+                    }
+                ]
+            },
+            {
+                "score": 40,
+                "explanation": "While not directly stated, the context of bullying could imply feelings of anger or irritability, though this is less clear than other symptoms.",
+                "items": [
+                    {
+                        "snippet": "They bully me",
+                        "item": "Inferred from context, related to IDAS-II Ill Temper item: 'Subjective and behavioral manifestations of anger, irritability, and hostility'",
+                        "explanation": "Indirect implication of potential anger or irritability due to bullying situation"
+                    }
+                ]
+            }
+        ]
+    },
+    "Traumatic Intrusions": {
+        "score": 10.0,
+        "items": [
+            {
+                "score": 20,
+                "explanation": "Though unlikely without further evidence, repeated bullying could potentially lead to traumatic responses. However, the user's description does not strongly indicate flashbacks, disturbing memories, or significant distress beyond the situation itself.",
+                "items": [
+                    {
+                        "snippet": "They bully me",
+                        "item": "Potential (though less likely) indicator of traumatic experiences (related to Traumatic Intrusions)",
+                        "explanation": "Bullying can be traumatic, but the user's response doesn't clearly indicate intrusive symptoms"
+                    }
+                ]
+            },
+            {
+                "score": 30,
+                "explanation": "Overthinking about the bullying situation might hint at intrusive thoughts, but this is speculative without more direct evidence.",
+                "items": [
+                    {
+                        "snippet": "I tend to overthink for hours why do they do this",
+                        "item": "Speculatively related to IDAS-II Traumatic Intrusions item: 'Re-living aspects of a trauma...'",
+                        "explanation": "Overthinking could be a mild indicator of intrusive thoughts, but the traumatic nature is not clearly established"
+                    }
+                ]
+            }
+        ]
+    },
+    "Insomnia": {
+        "score": 13.333333333333334,
+        "items": [
+            {
+                "score": 70,
+                "explanation": "User mentions not sleeping well, which is a primary indicator of insomnia.",
+                "items": [
+                    {
+                        "snippet": "I am not sleeping well these days",
+                        "item": "IDAS-II Insomnia item: 'Reduced sleep quantity/quality; trouble falling asleep...'",
+                        "explanation": "Explicit mention of sleep disturbance"
+                    }
+                ]
+            }
+        ]
+    }
+}
