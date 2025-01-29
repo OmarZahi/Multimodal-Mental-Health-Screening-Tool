@@ -19,24 +19,29 @@
             display: flex;
             flex-direction: column;
             overflow-y: auto;
+            padding: 10px;
+            max-height: 70vh;
         }
         .chat-message {
             max-width: 60%;
             word-wrap: break-word;
-            margin-bottom: 8px;
-            padding: 8px;
-            border-radius: 5px;
+            margin-bottom: 10px;
+            padding: 10px;
+            border-radius: 15px;
             clear: both;
+            position: relative;
         }
         .chat-message.user-input {
-            background-color: #87dde3; 
-            float: right;
+            background-color: #87dde3;
+            align-self: flex-end; /* Align user messages to the right */
             text-align: left;
+            border-bottom-right-radius: 0; /* Remove bottom-right corner rounding */
         }
         .chat-message.ai-response {
-            background-color: #ffdbdb; 
-            float: left;
+            background-color: #ffdbdb;
+            align-self: flex-start; /* Align AI messages to the left */
             text-align: left;
+            border-bottom-left-radius: 0; /* Remove bottom-left corner rounding */
         }
         #footer {
             position: fixed;

@@ -3,7 +3,7 @@ from openai import OpenAI
 
 scoring_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"
+    api_key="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"
 )
 
 

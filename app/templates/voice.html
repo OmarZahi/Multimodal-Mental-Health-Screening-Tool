@@ -1,0 +1,34 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container mt-5 text-center">
+  <h3>Voice Interaction Mode</h3>
+  <p>Speak when prompted. Responses will be read aloud.</p>
+
+  <div class="circle-loader">
+    <div class="loader"></div>
+  </div>
+</div>
+
+<script>
+  const voiceWebSocket = new WebSocket("ws://" + window.location.host + "/ws/voice");
+
+  voiceWebSocket.onopen = function () {
+    console.log("[INFO] Voice WebSocket connected.");
+    document.querySelector('.loader').classList.add('active');
+  };
+
+  voiceWebSocket.onmessage = function (event) {
+    const response = event.data;
+    console.log("[VOICE RESPONSE]:", response);
+    alert(response); // Replace with actual audio playback logic
+  };
+
+  voiceWebSocket.onclose = function () {
+    console.log("[INFO] Voice WebSocket disconnected.");
+  };
+
+  voiceWebSocket.onerror = function (error) {
+    console.error("[ERROR] WebSocket encountered an error:", error);
+  };
+</script>
+{% endblock %}
