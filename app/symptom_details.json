@@ -1,0 +1,77 @@
+{
+    "Dysphoria": {
+        "score": 8.0,
+        "items": [
+            {
+                "score": 80,
+                "explanation": "The user's reported feeling of 'sadness' aligns with the emotional state characterized by Dysphoria, which includes feelings of sadness, unhappiness, and discouragement.",
+                "items": [
+                    {
+                        "snippet": "I feel sad",
+                        "item": "IDAS-II Dysphoria item: 'I feel sad, blue, down, unhappy, miserable, and discouraged'",
+                        "explanation": "Direct match with the user's expressed emotional state"
+                    }
+                ]
+            },
+            {
+                "score": 60,
+                "explanation": "Indicated by reported feeling of sadness, though contradicted by a positive emotional state on the current day, suggesting potential mood fluctuations.",
+                "items": [
+                    {
+                        "snippet": "I feel sad",
+                        "item": "IDAS-II Dysphoria item: 'I felt sad, blue, down, unhappy, miserable, and discouraged'",
+                        "explanation": "Direct mention of sadness, aligning with Dysphoria's characteristic feelings of unhappiness"
+                    }
+                ]
+            }
+        ]
+    },
+    "General Depression": {
+        "score": 0.0,
+        "items": [
+            {
+                "score": 40,
+                "explanation": "While the primary expression is sadness, the context implies a potential broader depressive mood, which might include feelings of being down, miserable, and/or hopeless, though not explicitly stated.",
+                "items": [
+                    {
+                        "snippet": "I feel sad",
+                        "item": "IDAS-II General Depression item (inferred): 'Feelings of being down, miserable, and/or hopeless'",
+                        "explanation": "Inferred connection due to the overlap between sadness and depressive moods"
+                    }
+                ]
+            }
+        ]
+    },
+    "Well-being": {
+        "score": 0,
+        "items": [
+            {
+                "score": 40,
+                "explanation": "Suggested by the patient's positive emotional state on the current day, indicating potential resilience or positive coping mechanisms.",
+                "items": [
+                    {
+                        "snippet": "But today, I feel great!",
+                        "item": "Adapted from IDAS-II Well-being: 'Feelings of contentment, satisfaction, and happiness'",
+                        "explanation": "Explicit statement of feeling 'great', implying a positive emotional state"
+                    }
+                ]
+            }
+        ]
+    },
+    "Mood Instability (Informal - Not an official IDAS-II category, but relevant for further inquiry)": {
+        "score": 0,
+        "items": [
+            {
+                "score": 50,
+                "explanation": "Inferred from the contrast between reported sadness and feeling great on the same day, suggesting potential mood swings or instability.",
+                "items": [
+                    {
+                        "snippet": "I feel sad / But today, I feel great!",
+                        "item": "Contrasting emotional states within a short timeframe",
+                        "explanation": "Rapid shift from sadness to a great feeling, indicating possible mood instability"
+                    }
+                ]
+            }
+        ]
+    }
+}

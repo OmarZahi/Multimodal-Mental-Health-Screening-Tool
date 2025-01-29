@@ -4,31 +4,59 @@
   <h3>Voice Interaction Mode</h3>
   <p>Speak when prompted. Responses will be read aloud.</p>
 
-  <div class="circle-loader">
-    <div class="loader"></div>
+  <div id="conversationStatus" class="alert alert-info mt-3">
+    <p>Conversation in progress...</p>
   </div>
+
+  <div id="voiceResponses" class="text-start mt-4" style="height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px;">
+    <p><em>Conversation history will appear here...</em></p>
+  </div>
+
+  <button
+    class="btn btn-danger mt-3"
+    id="endConversationButton"
+    type="button"
+  >
+    End Conversation
+  </button>
 </div>
 
 <script>
-  const voiceWebSocket = new WebSocket("ws://" + window.location.host + "/ws/voice");
+  // WebSocket connection for voice chat
+  const ws = new WebSocket("ws://" + window.location.host + "/ws/voice");
+  const voiceResponsesDiv = document.getElementById("voiceResponses");
+  const endButton = document.getElementById("endConversationButton");
 
-  voiceWebSocket.onopen = function () {
-    console.log("[INFO] Voice WebSocket connected.");
-    document.querySelector('.loader').classList.add('active');
+  ws.onopen = function () {
+    console.log("WebSocket connected.");
+    document.getElementById("conversationStatus").classList.add("alert-success");
+    document.getElementById("conversationStatus").textContent = "You can now speak to the assistant.";
   };
 
-  voiceWebSocket.onmessage = function (event) {
+  ws.onmessage = function (event) {
     const response = event.data;
-    console.log("[VOICE RESPONSE]:", response);
-    alert(response); // Replace with actual audio playback logic
+
+    const responseElement = document.createElement("p");
+    responseElement.textContent = response;
+    voiceResponsesDiv.appendChild(responseElement);
+    voiceResponsesDiv.scrollTop = voiceResponsesDiv.scrollHeight;
   };
 
-  voiceWebSocket.onclose = function () {
-    console.log("[INFO] Voice WebSocket disconnected.");
+  ws.onclose = function () {
+    console.log("WebSocket closed.");
+    document.getElementById("conversationStatus").classList.replace("alert-success", "alert-danger");
+    document.getElementById("conversationStatus").textContent = "Conversation has ended.";
   };
 
-  voiceWebSocket.onerror = function (error) {
-    console.error("[ERROR] WebSocket encountered an error:", error);
+  ws.onerror = function (error) {
+    console.error("WebSocket error:", error);
+  };
+
+  // End Conversation Button
+  endButton.onclick = function () {
+    ws.close();
+    alert("Conversation ended. Redirecting to the T-score graph...");
+    window.location.href = "/graph";
   };
 </script>
 {% endblock %}

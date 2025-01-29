@@ -38,14 +38,14 @@
         Voice
       </button>
     </div>
-
-    <!-- Stop Button to End the Conversation -->
+    <!-- End Conversation Button -->
     <button
-      class="btn btn-outline-danger"
+      class="btn btn-danger mt-2"
+      id="endConversationButton"
       type="button"
-      id="stopButton"
+      onclick="window.location.href='/graph';"
     >
-      Stop Conversation
+      End Conversation
     </button>
   </div>
 </div>
@@ -63,7 +63,6 @@
 
   var ws = new WebSocket(websocketString);
   var sendButton = document.getElementById("sendButton");
-  var stopButton = document.getElementById("stopButton");
   var userInput = document.getElementById("userInput");
   var chatHistory = document.getElementById("chatHistory");
 
@@ -78,7 +77,7 @@
 
   var currentAIDiv = null;
 
-  // Handle incoming WS messages (streaming)
+  // Handle inbound WS messages (streaming)
   ws.onmessage = function (event) {
     var message = event.data;
 
@@ -121,9 +120,11 @@
     }
   };
 
-  // "Stop Conversation" button => send "stop"
-  stopButton.onclick = function () {
-    ws.send("stop");
+  // End Conversation Button
+  document.getElementById("endConversationButton").onclick = function () {
+    ws.close();
+    alert("Conversation ended. Redirecting to the T-score graph...");
+    window.location.href = "/graph";
   };
 </script>
 {% endblock %}

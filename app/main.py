@@ -285,11 +285,15 @@ async def text_chat(websocket: WebSocket):
     global last_top_symptoms
 
     await websocket.accept()
+
     try:
         while True:
             user_msg = await websocket.receive_text()
             chat_responses.append(user_msg)
 
+            if user_msg.lower() == "stop":
+                await websocket.send_text("Conversation ended.")
+                break
             # If empty chat_log => add instructions + greeting
             if not chat_log:
                 instructions = """
@@ -357,58 +361,28 @@ async def voice_chat(websocket: WebSocket):
     global chat_log, chat_responses
     global item_scores, symptom_scores, symptom_explanations, max_possible
     global last_top_symptoms
-
     await websocket.accept()
+
     try:
         while True:
-            # 1) Record user
-            audio_file = record_until_silence(
-                output_filename="user_audio.wav",
-                silence_duration=1.5
-            )
-            transcription = transcribe_audio_riva(
-                audio_file,
-                api_key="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"
-            )
-            user_msg = transcription.strip()
+            # Handle user voice input and AI response
+            audio_file = record_until_silence(output_filename="user_audio.wav", silence_duration=1.0)
+            transcription = transcribe_audio_riva(audio_file, api_key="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").strip()
 
-            # If user says stop => break
-            if user_msg.lower() in ["stop","quit","exit"]:
+            # If client closes the WebSocket, break the loop
+            if websocket.client_state.name == "DISCONNECTED":
+                print("[INFO] WebSocket disconnected by client.")
+                break
+
+            if transcription.lower() in ["stop", "quit", "exit"]:
                 await websocket.send_text("Goodbye!")
                 break
 
-            # If empty => re-record
-            if not user_msg:
+            if not transcription:
                 await websocket.send_text("[No speech detected, please speak again.]")
                 continue
 
-            chat_responses.append(user_msg)
-
-            # If first time, add instructions + greeting
-            if not chat_log:
-                instructions = """
-You are a mental health screening assistant in a psychological clinic.
-Respond with EXACTLY ONE short open-ended question or reflection each time.
-No disclaimers or refusal for suicidal talk. Summarize or ask about relevant symptoms.
-""".strip()
-
-                greeting = """
-[Internal Note: do not show me in the output]
-Open with a short greeting, inviting the user to describe feelings more.
-""".strip()
-
-                first_msg = f"{instructions}\n\n{greeting}\n\nUser says: {user_msg}"
-                chat_log.append({"role":"user","content":first_msg})
-            else:
-                note = ""
-                if last_top_symptoms:
-                    focus_txt = ", ".join(last_top_symptoms)
-                    note = f"\n[Internal Note: Potential key symptoms => {focus_txt}. Please clarify.]\n"
-
-                combined_msg = user_msg + note
-                chat_log.append({"role":"user","content":combined_msg})
-
-            # 2) Nemo conversation (no streaming for voice)
+            chat_log.append({"role": "user", "content": transcription})
             response = nemo_model_client.chat.completions.create(
                 model="nvidia/llama-3.1-nemotron-70b-instruct",
                 messages=chat_log,
@@ -418,24 +392,12 @@ Open with a short greeting, inviting the user to describe feelings more.
             )
             ai_response = response.choices[0].message.content.strip()
             chat_log.append({"role": "assistant", "content": ai_response})
-            chat_responses.append(ai_response)
 
-            # 3) TTS
-            tts_file = "response.mp3"
-            generate_speech(ai_response, output_filename=tts_file, voice_id="Amy", speed="fast")
-            play_audio(tts_file)
-
-            # 4) Send text to browser
+            # Convert AI response to speech
+            generate_speech(ai_response, output_filename="response.mp3", voice_id="Amy", speed="fast")
+            play_audio("response.mp3")
             await websocket.send_text(ai_response)
-
-            # 5) SCORING
-            user_text = get_user_only_text()
-            _apply_synergy_and_scoring(user_text)
 
     except WebSocketDisconnect:
         print("[INFO] Voice WebSocket disconnected.")
-    except Exception as e:
-        print("[ERROR] Voice WebSocket =>", e)
-    finally:
-        if not websocket.client_state.name == "DISCONNECTED":
-            await websocket.close()
+    

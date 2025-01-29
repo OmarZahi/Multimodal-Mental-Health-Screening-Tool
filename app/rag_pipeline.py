@@ -52,7 +52,7 @@ def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_o
     if file_path.lower().endswith(".pdf"):
         loader = PyPDFLoader(file_path)
     else:
-        loader = TextLoader(file_path)
+        loader = TextLoader(file_path, encoding='utf-8')
     docs = loader.load()
 
     text_splitter = RecursiveCharacterTextSplitter(
