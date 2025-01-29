@@ -38,6 +38,15 @@
         Voice
       </button>
     </div>
+
+    <!-- Stop Button to End the Conversation -->
+    <button
+      class="btn btn-outline-danger"
+      type="button"
+      id="stopButton"
+    >
+      Stop Conversation
+    </button>
   </div>
 </div>
 
@@ -54,6 +63,7 @@
 
   var ws = new WebSocket(websocketString);
   var sendButton = document.getElementById("sendButton");
+  var stopButton = document.getElementById("stopButton");
   var userInput = document.getElementById("userInput");
   var chatHistory = document.getElementById("chatHistory");
 
@@ -68,7 +78,7 @@
 
   var currentAIDiv = null;
 
-  // Handle inbound WS messages (streaming)
+  // Handle incoming WS messages (streaming)
   ws.onmessage = function (event) {
     var message = event.data;
 
@@ -109,6 +119,11 @@
       userInput.value = "";
       currentAIDiv = null;
     }
+  };
+
+  // "Stop Conversation" button => send "stop"
+  stopButton.onclick = function () {
+    ws.send("stop");
   };
 </script>
 {% endblock %}
