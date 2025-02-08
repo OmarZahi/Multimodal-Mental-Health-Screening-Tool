@@ -2,20 +2,14 @@ import os
 from typing import List, Dict
 import json
 
-# Document loaders for text/PDF
 from langchain_community.document_loaders import TextLoader, PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
 
-# Chroma
 import chromadb
 from chromadb.config import Settings
 
-# Our Ollama embedding
 from embedding import OllamaEmbeddingFunction
 
-###############################################################################
-# 1) Initialize or connect to Chroma (persist across runs)
-###############################################################################
 if not os.path.exists("chroma_db_dir"):
     os.makedirs("chroma_db_dir")
 
@@ -36,18 +30,12 @@ patient_collection = client.get_or_create_collection(
     embedding_function=OllamaEmbeddingFunction(model_name="nomic-embed-text")
 )
 
-###############################################################################
-# 2) Embedding helper
-###############################################################################
 def embed_text_with_ollama(text: str) -> List[float]:
     if not text.strip():
         return []
     emb_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
     return emb_fn(text)
 
-###############################################################################
-# 3) load_embed_store
-###############################################################################
 def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_overlap: int = 200):
     if file_path.lower().endswith(".pdf"):
         loader = PyPDFLoader(file_path)
@@ -78,12 +66,8 @@ def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_o
         )
         stored_count += 1
 
-    # client.persist()
     print(f"[INFO] Loaded & stored {stored_count} chunks from '{file_path}' into collection '{collection.name}'.")
 
-###############################################################################
-# 4) initialize_ollama_rag_data
-###############################################################################
 def initialize_ollama_rag_data():
     conversation_path = "data/conversation_data.txt"
     inventory_path = "data/IDAS_items.txt"
@@ -104,9 +88,6 @@ def initialize_ollama_rag_data():
     else:
         print(f"[WARN] {patient_path} not found. Skipping patient load.")
 
-###############################################################################
-# 5) query_collection_ollama
-###############################################################################
 def query_collection_ollama(query: str, collection_name: str, k: int = 3) -> List[str]:
     if collection_name == "conversation_data":
         col = conversation_collection
@@ -125,9 +106,6 @@ def query_collection_ollama(query: str, collection_name: str, k: int = 3) -> Lis
         return results["documents"][0]
     return []
 
-###############################################################################
-# 6) add_new_item_to_inventory
-###############################################################################
 def add_new_item_to_inventory(symptom: str, new_item_text: str):
     if not new_item_text.strip():
         return
@@ -144,12 +122,9 @@ def add_new_item_to_inventory(symptom: str, new_item_text: str):
         ids=[doc_id],
         embeddings=[emb]
     )
-    # client.persist()
     print(f"[INFO] Added new item under '{symptom}': {new_item_text}")
 
-###############################################################################
-# 7) get_patient_demographics_text
-###############################################################################
+
 def get_patient_demographics_text() -> str:
     """
     Retrieve all doc chunks from 'patient_data' and combine them.

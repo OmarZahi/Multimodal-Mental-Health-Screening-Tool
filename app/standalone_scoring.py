@@ -151,22 +151,14 @@ No disclaimers or code fences.
         )
         content = response.choices[0].message.content.strip()
 
-        # Often the LLM might produce single quotes or partial text. Let's attempt to fix that:
-        # 1) If it has a python-like single-quote JSON, we convert them to double-quotes
-        # 2) Then parse
-        # This is a fallback if content fails normal json.loads
         def try_fix_json(txt: str) -> list:
-            # Quick hack: replace single quotes => double if it looks like JSON
-            # This is naive, but helps if LLM used single quotes
-            # Then parse
+            
             txt_fixed = txt.replace("'", '"')
             return json.loads(txt_fixed)
 
-        # Attempt parse
         try:
             parsed = json.loads(content)
         except json.JSONDecodeError:
-            # Fallback: attempt to fix single quotes
             try:
                 parsed = try_fix_json(content)
             except:
@@ -179,7 +171,6 @@ No disclaimers or code fences.
             print(parsed)
             return []
 
-        # minimal validation
         final_res=[]
         for obj in parsed:
             if (

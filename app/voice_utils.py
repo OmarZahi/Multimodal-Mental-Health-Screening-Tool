@@ -11,7 +11,6 @@ from io import StringIO
 import sys
 from stt.scripts.asr.transcribe_file import main as transcribe_file_main
 
-# For playing MP3
 from pydub import AudioSegment
 from pydub.playback import play
 
@@ -45,7 +44,7 @@ def record_until_silence(
 
     audio = pyaudio.PyAudio()
     vad = webrtcvad.Vad()
-    vad.set_mode(3)  # Aggressive
+    vad.set_mode(3)  
 
     stream = audio.open(
         format=pyaudio.paInt16,
@@ -60,7 +59,6 @@ def record_until_silence(
     ring_buffer = collections.deque(maxlen=int(silence_duration * 1000 / frame_duration_ms))
     silence_start_time = None
 
-    # We'll track how many frames had speech to ensure min_speech_secs
     speech_frames_count = 0
     speech_frames_needed = int((min_speech_secs * sample_rate) / frame_size)
 
@@ -74,12 +72,10 @@ def record_until_silence(
 
         ring_buffer.append(is_speech)
 
-        # If we haven't reached the min speech frames, keep recording
         if speech_frames_count < speech_frames_needed:
             silence_start_time = None
             continue
 
-        # Check for silence
         if all(not speech for speech in ring_buffer):
             if silence_start_time is None:
                 silence_start_time = time.time()
@@ -93,7 +89,6 @@ def record_until_silence(
     stream.close()
     audio.terminate()
 
-    # Save to WAV
     with wave.open(output_filename, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(audio.get_sample_size(pyaudio.paInt16))
@@ -179,6 +174,5 @@ def play_audio(file_path):
 
 
 if __name__ == "__main__":
-    # Simple test
     file_path = record_until_silence("user_audio.wav", silence_duration=3.0)
     print("Recorded file:", file_path)

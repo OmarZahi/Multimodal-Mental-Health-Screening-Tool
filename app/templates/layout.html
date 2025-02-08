@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chatbot</title>
-    <!-- Bootstrap CSS -->
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
       rel="stylesheet"
@@ -33,15 +32,15 @@
         }
         .chat-message.user-input {
             background-color: #87dde3;
-            align-self: flex-end; /* Align user messages to the right */
+            align-self: flex-end; 
             text-align: left;
-            border-bottom-right-radius: 0; /* Remove bottom-right corner rounding */
+            border-bottom-right-radius: 0; 
         }
         .chat-message.ai-response {
             background-color: #ffdbdb;
-            align-self: flex-start; /* Align AI messages to the left */
+            align-self: flex-start; 
             text-align: left;
-            border-bottom-left-radius: 0; /* Remove bottom-left corner rounding */
+            border-bottom-left-radius: 0; 
         }
         #footer {
             position: fixed;
@@ -60,7 +59,6 @@
 <body>
     {% include 'navbar.html' %}
     {% block content %}{% endblock %}
-    <!-- Bootstrap Bundle JS -->
     <script
       src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
       crossorigin="anonymous">

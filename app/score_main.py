@@ -2,9 +2,6 @@ import json
 from fuzzywuzzy import process
 from rag_pipeline import add_new_item_to_inventory
 
-###############################################################################
-# 1) IDAS Symptom Definitions
-###############################################################################
 def IDAS_SYMPTOM_DESCRIPTIONS():
     return {
         "General Depression": (
@@ -248,9 +245,7 @@ def IDAS_SYMPTOM_ITEMS():
             "I have to clean myself because I feel contaminated"
         ]
     }
-###############################################################################
-# 2) Initialize & Update Scores
-###############################################################################
+
 def initialize_scores(inventory_dict):
     item_scores = {}
     symptom_scores = {}
@@ -284,24 +279,20 @@ def update_scores(
         if not symptom or not raw_item:
             continue
 
-        # If new item, add it
         if raw_item not in item_scores:
             item_scores[raw_item] = 0
             if raw_item not in item_to_symptoms:
                 item_to_symptoms[raw_item] = []
             if symptom not in item_to_symptoms[raw_item]:
                 item_to_symptoms[raw_item].append(symptom)
-            # also store it in DB
             add_new_item_to_inventory(symptom, raw_item)
         else:
             if symptom not in item_to_symptoms[raw_item]:
                 item_to_symptoms[raw_item].append(symptom)
 
-        # clamp to 1..5
         s_ = max(1, min(score_1to5,5))
         item_scores[raw_item] = s_
 
-    # Recompute sums
     for s in symptom_scores:
         total=0
         for it, syms in item_to_symptoms.items():

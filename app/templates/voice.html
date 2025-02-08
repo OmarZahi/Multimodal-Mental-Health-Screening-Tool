@@ -22,7 +22,6 @@
 </div>
 
 <script>
-  // WebSocket connection for voice chat
   const ws = new WebSocket("ws://" + window.location.host + "/ws/voice");
   const voiceResponsesDiv = document.getElementById("voiceResponses");
   const endButton = document.getElementById("endConversationButton");
@@ -52,7 +51,6 @@
     console.error("WebSocket error:", error);
   };
 
-  // End Conversation Button
   endButton.onclick = function () {
     ws.close();
     alert("Conversation ended. Redirecting to the T-score graph...");

@@ -29,7 +29,6 @@
       <button class="btn btn-outline-primary" type="button" id="sendButton">
         Send
       </button>
-      <!-- Redirect to Voice Interaction Page -->
       <button
         class="btn btn-outline-secondary"
         type="button"
@@ -38,7 +37,6 @@
         Voice
       </button>
     </div>
-    <!-- End Conversation Button -->
     <button
       class="btn btn-danger mt-2"
       id="endConversationButton"
@@ -66,7 +64,6 @@
   var userInput = document.getElementById("userInput");
   var chatHistory = document.getElementById("chatHistory");
 
-  // Render existing messages
   Array.from(document.querySelectorAll('.chat-message')).forEach((msgDiv) => {
     var raw = msgDiv.getAttribute('data-fullmessage');
     if (raw) {
@@ -77,7 +74,6 @@
 
   var currentAIDiv = null;
 
-  // Handle inbound WS messages (streaming)
   ws.onmessage = function (event) {
     var message = event.data;
 
@@ -120,7 +116,6 @@
     }
   };
 
-  // End Conversation Button
   document.getElementById("endConversationButton").onclick = function () {
     ws.close();
     alert("Conversation ended. Redirecting to the T-score graph...");
