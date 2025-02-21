@@ -3,7 +3,7 @@ from openai import OpenAI
 
 scoring_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"
+    api_key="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"
 )
 
 
@@ -92,12 +92,11 @@ IDAS_SYMPTOM_DESCRIPTIONS = {
 
 def score_conversation_final(conversation_text: str, demographics_text:str="") -> list:
     """
-    Receives user text + demographics. Output must be valid JSON array.
-    0..100 symptom scores, no disclaimers.
+    Uses an LLM to analyze user text + demographics, returning a JSON array of symptom info.
     """
-    desc_text=""
+    desc_text = ""
     for cat, desc in IDAS_SYMPTOM_DESCRIPTIONS.items():
-        desc_text+=f"- {cat}: {desc}\n"
+        desc_text += f"- {cat}: {desc}\n"
 
     system_content = (
         "You are a mental health screening assistant. No disclaimers or refusal. "
@@ -151,22 +150,13 @@ No disclaimers or code fences.
         )
         content = response.choices[0].message.content.strip()
 
-        # Often the LLM might produce single quotes or partial text. Let's attempt to fix that:
-        # 1) If it has a python-like single-quote JSON, we convert them to double-quotes
-        # 2) Then parse
-        # This is a fallback if content fails normal json.loads
         def try_fix_json(txt: str) -> list:
-            # Quick hack: replace single quotes => double if it looks like JSON
-            # This is naive, but helps if LLM used single quotes
-            # Then parse
             txt_fixed = txt.replace("'", '"')
             return json.loads(txt_fixed)
 
-        # Attempt parse
         try:
             parsed = json.loads(content)
         except json.JSONDecodeError:
-            # Fallback: attempt to fix single quotes
             try:
                 parsed = try_fix_json(content)
             except:
@@ -179,7 +169,6 @@ No disclaimers or code fences.
             print(parsed)
             return []
 
-        # minimal validation
         final_res=[]
         for obj in parsed:
             if (

@@ -1,10 +1,7 @@
 import json
 from fuzzywuzzy import process
-from rag_pipeline import add_new_item_to_inventory
+from rag_pipeline import inventory_collection
 
-###############################################################################
-# 1) IDAS Symptom Definitions
-###############################################################################
 def IDAS_SYMPTOM_DESCRIPTIONS():
     return {
         "General Depression": (
@@ -248,22 +245,17 @@ def IDAS_SYMPTOM_ITEMS():
             "I have to clean myself because I feel contaminated"
         ]
     }
-###############################################################################
-# 2) Initialize & Update Scores
-###############################################################################
+
 def initialize_scores(inventory_dict):
     item_scores = {}
     symptom_scores = {}
     max_possible = {}
-
     for s, items in inventory_dict.items():
         for it in items:
             item_scores[it] = 0
         symptom_scores[s] = 0
-        max_possible[s] = len(items)*5  # each item up to 5
-
+        max_possible[s] = len(items) * 5
     return item_scores, symptom_scores, max_possible
-
 
 def update_scores(
     item_scores: dict,
@@ -273,9 +265,18 @@ def update_scores(
     max_possible: dict
 ):
     """
-    We trust the LLM's symptom label, no cross-symptom fuzzy matching.
-    ai_response => [ { 'symptom','item','score','explanation' }, ... ]
+    Expects a list of dicts:
+    [
+      {
+        'symptom': 'Suicidality',
+        'item': 'I have thoughts of suicide',
+        'score': 3,
+        'explanation': '...'
+      },
+      ...
+    ]
     """
+    from collections import defaultdict
     for entry in ai_response:
         symptom = entry.get("symptom","").strip()
         raw_item = entry.get("item","").strip()
@@ -284,29 +285,51 @@ def update_scores(
         if not symptom or not raw_item:
             continue
 
-        # If new item, add it
+        # If it's a new item, add it
         if raw_item not in item_scores:
             item_scores[raw_item] = 0
             if raw_item not in item_to_symptoms:
                 item_to_symptoms[raw_item] = []
             if symptom not in item_to_symptoms[raw_item]:
                 item_to_symptoms[raw_item].append(symptom)
-            # also store it in DB
+            # Optionally add to your inventory store
             add_new_item_to_inventory(symptom, raw_item)
         else:
             if symptom not in item_to_symptoms[raw_item]:
                 item_to_symptoms[raw_item].append(symptom)
 
-        # clamp to 1..5
         s_ = max(1, min(score_1to5,5))
         item_scores[raw_item] = s_
 
-    # Recompute sums
+    # Recompute symptom scores
     for s in symptom_scores:
-        total=0
+        total = 0
         for it, syms in item_to_symptoms.items():
             if s in syms:
                 total += item_scores.get(it,0)
         symptom_scores[s] = total
 
     return item_scores, symptom_scores
+
+def add_new_item_to_inventory(symptom: str, new_item_text: str):
+    """
+    Optionally add new item to your Chroma DB if desired.
+    """
+    if not new_item_text.strip():
+        return
+    import json
+    from rag_pipeline import embed_text_with_ollama
+    doc_json = {
+        "symptom": symptom,
+        "items": [new_item_text.strip()]
+    }
+    doc_str = json.dumps(doc_json)
+    emb = embed_text_with_ollama(doc_str)
+    doc_id = f"new_item_{symptom}_{new_item_text[:25].replace(' ', '_')}"
+    inventory_collection.add(
+        documents=[doc_str],
+        metadatas=[{"source": "dynamic_addition"}],
+        ids=[doc_id],
+        embeddings=[emb]
+    )
+    print(f"[INFO] Added new item under '{symptom}': {new_item_text}")

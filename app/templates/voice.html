@@ -1,0 +1,55 @@
+{% extends 'layout.html' %}
+{% block content %}
+<div class="container mt-5">
+  <h3>Voice Chat with the Screening Tool</h3>
+
+  <p>
+    This page uses the server’s microphone to capture your voice.
+    Speak near the server’s machine. Once you stop talking (silence),
+    it will send your audio to Deepgram for transcription, then respond with
+    ElevenLabs TTS (played on the server). The transcribed text and the model’s
+    response will appear below.
+  </p>
+
+  <div class="card text-center mt-3">
+    <div class="card-header">
+      Voice Chat History
+    </div>
+    <div class="card-body chat-history" id="voiceChatHistory">
+      <!-- Inbound messages from the server will appear here -->
+    </div>
+  </div>
+</div>
+
+<script>
+  var voiceWSString = "";
+  if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
+    voiceWSString = "ws://"+window.location.host+"/ws/voice";
+  } else {
+    voiceWSString = "wss://"+window.location.host+"/ws/voice";
+  }
+
+  var voiceSocket = new WebSocket(voiceWSString);
+  var voiceChatHistory = document.getElementById("voiceChatHistory");
+
+  voiceSocket.onopen = function() {
+    console.log("Voice WebSocket connected.");
+  };
+
+  voiceSocket.onmessage = function(event) {
+    var msg = event.data;
+    // Just append to chat
+    var p = document.createElement("p");
+    p.textContent = msg;
+    voiceChatHistory.appendChild(p);
+    voiceChatHistory.scrollTop = voiceChatHistory.scrollHeight;
+  };
+
+  voiceSocket.onclose = function() {
+    console.log("Voice WebSocket closed.");
+    var p = document.createElement("p");
+    p.textContent = "[Voice chat closed]";
+    voiceChatHistory.appendChild(p);
+  };
+</script>
+{% endblock %}
