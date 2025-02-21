@@ -13,6 +13,7 @@
           class="chat-message {{ 'user-input' if loop.index0 is even else 'ai-response' }}"
           data-fullmessage="{{ response|e }}"
         >
+          {{ response }}
         </div>
       {% endfor %}
     </div>
@@ -28,7 +29,22 @@
       <button class="btn btn-outline-primary" type="button" id="sendButton">
         Send
       </button>
+      <button
+        class="btn btn-outline-secondary"
+        type="button"
+        onclick="window.location.href='/voice';"
+      >
+        Voice
+      </button>
     </div>
+    <button
+      class="btn btn-danger mt-2"
+      id="endConversationButton"
+      type="button"
+      onclick="window.location.href='/graph';"
+    >
+      End Conversation
+    </button>
   </div>
 </div>
 
@@ -38,9 +54,9 @@
 <script>
   var websocketString = "";
   if (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost') {
-    websocketString = "ws://"+window.location.host+"/ws";
+    websocketString = "ws://" + window.location.host + "/ws";
   } else {
-    websocketString = "wss://"+window.location.host+"/ws";
+    websocketString = "wss://" + window.location.host + "/ws";
   }
 
   var ws = new WebSocket(websocketString);
@@ -48,10 +64,9 @@
   var userInput = document.getElementById("userInput");
   var chatHistory = document.getElementById("chatHistory");
 
-  // Render existing messages
   Array.from(document.querySelectorAll('.chat-message')).forEach((msgDiv) => {
     var raw = msgDiv.getAttribute('data-fullmessage');
-    if(raw) {
+    if (raw) {
       var sanitized = DOMPurify.sanitize(marked.parse(raw));
       msgDiv.innerHTML = sanitized;
     }
@@ -59,37 +74,34 @@
 
   var currentAIDiv = null;
 
-  // Handle inbound WS messages (streaming)
-  ws.onmessage = function(event) {
+  ws.onmessage = function (event) {
     var message = event.data;
-    // If there's no active "assistant" div, create one
+
     if (!currentAIDiv) {
       currentAIDiv = document.createElement("div");
       currentAIDiv.className = "chat-message ai-response";
       currentAIDiv.dataset.fullmessage = "";
       chatHistory.appendChild(currentAIDiv);
     }
-
     currentAIDiv.dataset.fullmessage += message;
     var sanitizedHTML = DOMPurify.sanitize(marked.parse(currentAIDiv.dataset.fullmessage));
     currentAIDiv.innerHTML = sanitizedHTML;
     chatHistory.scrollTop = chatHistory.scrollHeight;
   };
 
-  ws.onclose = function() {
+  ws.onclose = function () {
     currentAIDiv = null;
   };
 
-  userInput.addEventListener("keyup", function(event) {
+  userInput.addEventListener("keyup", function (event) {
     if (event.key === "Enter") {
       sendButton.click();
     }
   });
 
-  sendButton.onclick = function() {
+  sendButton.onclick = function () {
     var message = userInput.value.trim();
     if (message) {
-      // Display user message
       var userDiv = document.createElement("div");
       userDiv.className = "chat-message user-input";
       userDiv.dataset.fullmessage = message;
@@ -100,9 +112,14 @@
       chatHistory.scrollTop = chatHistory.scrollHeight;
       ws.send(message);
       userInput.value = "";
-      // Next inbound chunk is a new "assistant" div
       currentAIDiv = null;
     }
+  };
+
+  document.getElementById("endConversationButton").onclick = function () {
+    ws.close();
+    alert("Conversation ended. Redirecting to the T-score graph...");
+    window.location.href = "/graph";
   };
 </script>
 {% endblock %}

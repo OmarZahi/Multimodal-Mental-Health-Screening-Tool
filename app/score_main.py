@@ -285,14 +285,20 @@ def update_scores(
         if not symptom or not raw_item:
             continue
 
+<<<<<<< HEAD
         # If it's a new item, add it
+=======
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         if raw_item not in item_scores:
             item_scores[raw_item] = 0
             if raw_item not in item_to_symptoms:
                 item_to_symptoms[raw_item] = []
             if symptom not in item_to_symptoms[raw_item]:
                 item_to_symptoms[raw_item].append(symptom)
+<<<<<<< HEAD
             # Optionally add to your inventory store
+=======
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             add_new_item_to_inventory(symptom, raw_item)
         else:
             if symptom not in item_to_symptoms[raw_item]:
@@ -301,7 +307,10 @@ def update_scores(
         s_ = max(1, min(score_1to5,5))
         item_scores[raw_item] = s_
 
+<<<<<<< HEAD
     # Recompute symptom scores
+=======
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     for s in symptom_scores:
         total = 0
         for it, syms in item_to_symptoms.items():
@@ -309,6 +318,7 @@ def update_scores(
                 total += item_scores.get(it,0)
         symptom_scores[s] = total
 
+<<<<<<< HEAD
     return item_scores, symptom_scores
 
 def add_new_item_to_inventory(symptom: str, new_item_text: str):
@@ -333,3 +343,6 @@ def add_new_item_to_inventory(symptom: str, new_item_text: str):
         embeddings=[emb]
     )
     print(f"[INFO] Added new item under '{symptom}': {new_item_text}")
+=======
+    return item_scores, symptom_scores
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96

@@ -1,10 +1,24 @@
 import os
+<<<<<<< HEAD
 from typing import List
 import chromadb
 from chromadb.config import Settings
 from embedding import OllamaEmbeddingFunction
 
 # Create persistent DB dir if not exist
+=======
+from typing import List, Dict
+import json
+
+from langchain_community.document_loaders import TextLoader, PyPDFLoader
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+import chromadb
+from chromadb.config import Settings
+
+from embedding import OllamaEmbeddingFunction
+
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 if not os.path.exists("chroma_db_dir"):
     os.makedirs("chroma_db_dir")
 
@@ -25,6 +39,15 @@ patient_collection = client.get_or_create_collection(
     embedding_function=OllamaEmbeddingFunction(model_name="nomic-embed-text")
 )
 
+<<<<<<< HEAD
+=======
+def embed_text_with_ollama(text: str) -> List[float]:
+    if not text.strip():
+        return []
+    emb_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
+    return emb_fn(text)
+
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_overlap: int = 200):
     from langchain_community.document_loaders import TextLoader, PyPDFLoader
     from langchain.text_splitter import RecursiveCharacterTextSplitter
@@ -33,7 +56,10 @@ def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_o
         loader = PyPDFLoader(file_path)
     else:
         loader = TextLoader(file_path, encoding='utf-8')
+<<<<<<< HEAD
 
+=======
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     docs = loader.load()
 
     text_splitter = RecursiveCharacterTextSplitter(
@@ -59,6 +85,7 @@ def load_embed_store(file_path: str, collection, chunk_size: int = 1000, chunk_o
         )
         stored_count += 1
 
+<<<<<<< HEAD
     print(f"[INFO] Loaded & stored {stored_count} chunks from '{file_path}' into '{collection.name}'.")
 
 def embed_text_with_ollama(text: str) -> List[float]:
@@ -66,6 +93,9 @@ def embed_text_with_ollama(text: str) -> List[float]:
         return []
     emb_fn = OllamaEmbeddingFunction(model_name="nomic-embed-text")
     return emb_fn(text)
+=======
+    print(f"[INFO] Loaded & stored {stored_count} chunks from '{file_path}' into collection '{collection.name}'.")
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 
 def initialize_ollama_rag_data():
     """
@@ -90,6 +120,46 @@ def initialize_ollama_rag_data():
     else:
         print(f"[WARN] {patient_path} not found. Skipping patient load.")
 
+<<<<<<< HEAD
+=======
+def query_collection_ollama(query: str, collection_name: str, k: int = 3) -> List[str]:
+    if collection_name == "conversation_data":
+        col = conversation_collection
+    elif collection_name == "inventory_data":
+        col = inventory_collection
+    elif collection_name == "patient_data":
+        col = patient_collection
+    else:
+        raise ValueError(f"Unknown collection: {collection_name}")
+
+    emb = embed_text_with_ollama(query)
+    if not emb:
+        return []
+    results = col.query(query_embeddings=[emb], n_results=k)
+    if results and "documents" in results and len(results["documents"]) > 0:
+        return results["documents"][0]
+    return []
+
+def add_new_item_to_inventory(symptom: str, new_item_text: str):
+    if not new_item_text.strip():
+        return
+    doc_json = {
+        "symptom": symptom,
+        "items": [new_item_text.strip()]
+    }
+    doc_str = json.dumps(doc_json)
+    emb = embed_text_with_ollama(doc_str)
+    doc_id = f"new_item_{symptom}_{new_item_text[:25].replace(' ', '_')}"
+    inventory_collection.add(
+        documents=[doc_str],
+        metadatas=[{"source": "dynamic_addition"}],
+        ids=[doc_id],
+        embeddings=[emb]
+    )
+    print(f"[INFO] Added new item under '{symptom}': {new_item_text}")
+
+
+>>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 def get_patient_demographics_text() -> str:
     """
     Combine all docs from 'patient_data' collection into a single string.
