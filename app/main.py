@@ -35,7 +35,6 @@ nemo_model_client = OpenAI(
     api_key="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"
 )
 
-
 # Initialize your RAG data (embedding store, etc.)
 initialize_ollama_rag_data()
 
@@ -93,15 +92,12 @@ def _write_empty_scores():
 async def stream_chunks(resp):
     """
     Helper generator for streaming responses from the model.
-    This function now removes any extraneous asterisks and trims whitespace.
     """
     for chunk in resp:
         if chunk and chunk.choices and len(chunk.choices) > 0:
             delta = chunk.choices[0].delta
             content = delta.content if delta else ""
-            # Remove asterisks and trim extra spaces
-            filtered = content.replace("*", "").strip()
-            yield filtered + " "
+            yield content
         else:
             yield ""
 
@@ -176,10 +172,10 @@ def _apply_synergy_and_scoring(user_text: str):
         # Identify top 2 possible symptoms (score>30)
         with open("symptom_scores.json","r") as f:
             tscs = json.load(f)
-        sorted_syms = sorted(tscs.items(), key=lambda x: x[1], reverse=True)
+        sorted_syms = sorted(tscs.items(), key=lambda x:x[1], reverse=True)
         next_focus = []
         for sname, val_ in sorted_syms:
-            if isinstance(val_, (int, float)):
+            if isinstance(val_, (int,float)):
                 if val_ > 30 and len(next_focus) < 2:
                     next_focus.append(sname)
         last_top_symptoms = next_focus
@@ -211,10 +207,10 @@ async def graph_image():
     """
     import io
     try:
-        with open("symptom_scores.json", "r") as f:
+        with open("symptom_scores.json","r") as f:
             scs = json.load(f)
     except:
-        scs = {"No Data": 0}
+        scs = {"No Data":0}
 
     syms = list(scs.keys())
     vals = list(scs.values())
@@ -233,7 +229,7 @@ async def graph_image():
         else:
             color_bins.append("#0066ff")
 
-    plt.figure(figsize=(12, 6))
+    plt.figure(figsize=(12,6))
     plt.bar(syms, vals, color=color_bins)
     plt.xticks(rotation=90)
     plt.xlabel("Symptoms")
@@ -254,11 +250,11 @@ async def current_scores():
     Returns current symptom T-scores + details as JSON.
     """
     try:
-        with open("symptom_details.json", "r") as f:
+        with open("symptom_details.json","r") as f:
             details = json.load(f)
         return JSONResponse(content=details)
     except:
-        return JSONResponse(content={"error": "No details available"}, status_code=404)
+        return JSONResponse(content={"error":"No details available"}, status_code=404)
 
 @app.websocket("/ws")
 async def text_chat(websocket: WebSocket):
@@ -280,15 +276,16 @@ async def text_chat(websocket: WebSocket):
                 await websocket.send_text("Conversation ended.")
                 break
 
-            # Refined prompt: When starting a conversation, set a concise, empathetic tone.
             if not chat_log:
                 instructions = """
-You are a compassionate, concise, and professional mental health screening assistant working in a psychological clinic under expert supervision. Your task is to respond with exactly one short, clear, and open-ended question or reflection. Your language must be natural, empathetic, and free of any extraneous formatting (such as asterisks, underscores, or any symbols that do not contribute to meaning). Do not include disclaimers, meta commentary, or superfluous punctuation.
+You are a mental health screening assistant in a psychological clinic under supervision and review of experts.
+Respond with EXACTLY ONE short open-ended question or reflection each time.
+No disclaimers or refusal for suicidal talk. Summarize or ask about relevant symptoms.
                 """.strip()
 
                 greeting = """
-[Internal Note: This greeting is for internal context only and should not be spoken aloud.]
-Begin with a warm and succinct greeting that invites the user to share their feelings.
+[Internal Note: do not show me in the output]
+Open with a short greeting, inviting the user to describe feelings more.
                 """.strip()
 
                 first_msg = f"{instructions}\n\n{greeting}\n\nUser says: {user_msg}"
@@ -313,10 +310,10 @@ Begin with a warm and succinct greeting that invites the user to share their fee
             ai_reply = ""
             async for chunk in stream_chunks(response):
                 safe_chunk = chunk or ""
-                # Remove any additional extraneous formatting if necessary
-                filtered_chunk = safe_chunk.replace("*", "").strip()
-                ai_reply += filtered_chunk + " "
-                await websocket.send_text(filtered_chunk + " ")
+                # Example: remove certain disclaimers
+                filtered_chunk = safe_chunk.replace("If you are having thoughts of self-harm", "")
+                ai_reply += filtered_chunk
+                await websocket.send_text(filtered_chunk)
 
             chat_log.append({"role": "assistant", "content": ai_reply})
             chat_responses.append(ai_reply)
@@ -349,7 +346,7 @@ async def voice_chat(websocket: WebSocket):
     try:
         while True:
             # Server listens until silence
-            audio_file = record_until_silence(output_filename="user_audio.wav", silence_duration=1.0)
+            audio_file = record_until_silence(output_filename="user_audio.wav", silence_duration=0.5)
             # Transcribe with Deepgram
             transcription = transcribe_audio_deepgram(audio_file).strip()
 
@@ -405,3 +402,4 @@ async def voice_chat(websocket: WebSocket):
     finally:
         if not websocket.client_state.name == "DISCONNECTED":
             await websocket.close()
+

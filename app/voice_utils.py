@@ -3,6 +3,7 @@ import sounddevice as sd
 import numpy as np
 import wave
 from playsound import playsound
+import time
 
 # Replace with your actual ElevenLabs API key and desired Voice ID
 ELEVENLABS_API_KEY = "sk_7a1290b4eaa3b1a4db6658d55e609f1ebf961edd15a53482"
@@ -41,39 +42,41 @@ def play_audio(filename):
     """
     playsound(filename)
 
-def record_until_silence(output_filename="user_audio.wav", silence_duration=1.0, threshold=500, fs=16000):
+def record_until_silence(output_filename="user_audio.wav", silence_duration=1.0, threshold=500, fs=16000, max_duration=5.0):
     """
-    Continuously record from the server's microphone until we detect
-    'silence_duration' seconds of low audio level. Then save to a WAV file.
+    Continuously record from the server's microphone until either:
+      - 'silence_duration' seconds of low audio level are detected, or
+      - a maximum duration of 'max_duration' seconds is reached.
+    Then save the recording to a WAV file.
     """
     print("Recording... Speak now.")
     rec_data = []
     silent_chunks = 0
-    chunk_duration = 0.5  # seconds
+    chunk_duration = 0.5  # seconds per chunk
     chunk_samples = int(fs * chunk_duration)
+    start_time = time.time()
 
     stream = sd.InputStream(samplerate=fs, channels=1, dtype='int16')
     with stream:
         while True:
             data, _ = stream.read(chunk_samples)
             rec_data.append(data)
-
-            # Evaluate volume
+            # Check if the current chunk is "quiet" enough:
             if np.abs(data).mean() < threshold:
                 silent_chunks += 1
             else:
                 silent_chunks = 0
-
-            # If we've had enough silent chunks, break
+            # If we detect enough consecutive quiet chunks, break:
             if silent_chunks * chunk_duration >= silence_duration:
+                break
+            # If recording exceeds maximum duration, break:
+            if time.time() - start_time >= max_duration:
                 break
 
     audio = np.concatenate(rec_data)
-
-    # Save to WAV file
     with wave.open(output_filename, 'wb') as wf:
         wf.setnchannels(1)
-        wf.setsampwidth(2)  # 16-bit
+        wf.setsampwidth(2)  # 16-bit samples
         wf.setframerate(fs)
         wf.writeframes(audio.tobytes())
 
@@ -82,7 +85,7 @@ def record_until_silence(output_filename="user_audio.wav", silence_duration=1.0,
 
 def transcribe_audio_deepgram(filename):
     """
-    Send the recorded WAV file to Deepgram for STT and return the transcript.
+    Send the recorded WAV file to Deepgram for speech-to-text transcription.
     """
     url = "https://api.deepgram.com/v1/listen"
     headers = {
