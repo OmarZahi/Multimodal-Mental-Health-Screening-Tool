@@ -9,18 +9,11 @@ from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse, StreamingResponse, JSONResponse
 from fastapi.templating import Jinja2Templates
 
-<<<<<<< HEAD
 # Import your custom utility functions
 from voice_utils import (
     record_until_silence,
     transcribe_audio_deepgram,
     text_to_speech_elevenlabs,
-=======
-from voice_utils import (
-    record_until_silence,
-    transcribe_audio_riva,
-    generate_speech,
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     play_audio
 )
 
@@ -36,31 +29,20 @@ from score_main import (
 from standalone_scoring import score_conversation_final
 from openai import OpenAI
 
-<<<<<<< HEAD
 # Example model client for text-based chat
 nemo_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
     api_key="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"
 )
 
+
 # Initialize your RAG data (embedding store, etc.)
-=======
-nemo_model_client = OpenAI(
-    base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"
-)
-
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 initialize_ollama_rag_data()
-
 
 app = FastAPI()
 templates = Jinja2Templates(directory="templates")
 
-<<<<<<< HEAD
 # Global data
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 chat_log = []
 chat_responses = []
 
@@ -72,13 +54,9 @@ max_possible = {}
 last_top_symptoms = []
 
 def get_user_only_text() -> str:
-<<<<<<< HEAD
     """
     Returns the concatenated text from user messages in chat_log.
     """
-=======
-    
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     user_lines = []
     for entry in chat_log:
         if entry["role"] == "user":
@@ -86,10 +64,6 @@ def get_user_only_text() -> str:
     return "\n".join(user_lines)
 
 def _save_scores(symptom_scores_dict, symptom_expls):
-<<<<<<< HEAD
-=======
-    
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     global max_possible
     final_t_scores = {}
     for s in symptom_scores_dict:
@@ -117,30 +91,25 @@ def _write_empty_scores():
         json.dump({"error":"No details yet"}, f, indent=4)
 
 async def stream_chunks(resp):
-<<<<<<< HEAD
     """
     Helper generator for streaming responses from the model.
+    This function now removes any extraneous asterisks and trims whitespace.
     """
-=======
-    
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     for chunk in resp:
         if chunk and chunk.choices and len(chunk.choices) > 0:
             delta = chunk.choices[0].delta
             content = delta.content if delta else ""
-            yield content
+            # Remove asterisks and trim extra spaces
+            filtered = content.replace("*", "").strip()
+            yield filtered + " "
         else:
             yield ""
 
 def _apply_synergy_and_scoring(user_text: str):
-<<<<<<< HEAD
     """
     Calls the LLM-based scoring function, updates global item/symptom scores,
     writes them to JSON, and sets last_top_symptoms for the next step.
     """
-=======
-    
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     global item_scores, symptom_scores, symptom_explanations, max_possible
     global last_top_symptoms
 
@@ -149,19 +118,13 @@ def _apply_synergy_and_scoring(user_text: str):
     print("\n[Chat] Nemo Scores =>", ai_scores)
 
     if ai_scores:
-<<<<<<< HEAD
         # Initialize on first run
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         if not item_scores and not symptom_scores and not max_possible:
             base_items = IDAS_SYMPTOM_ITEMS()
             item_scores, symptom_scores, max_possible = initialize_scores(base_items)
 
         base_items = IDAS_SYMPTOM_ITEMS()
-<<<<<<< HEAD
         from collections import defaultdict
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         item_to_sym = defaultdict(list)
         for s_, items_list in base_items.items():
             for it_ in items_list:
@@ -172,10 +135,7 @@ def _apply_synergy_and_scoring(user_text: str):
             sname = sym_obj["symptom"]
             raw_0_100 = sym_obj["score"]
             raw_0_100 = max(0, min(100, raw_0_100))
-<<<<<<< HEAD
             # scale to 1..5
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             scaled = 1 + (raw_0_100 // 20)
             scaled = max(1, min(scaled, 5))
 
@@ -189,11 +149,8 @@ def _apply_synergy_and_scoring(user_text: str):
                     "explanation": explanation_
                 })
 
-<<<<<<< HEAD
         # Update item_scores, symptom_scores
         from score_main import update_scores
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         item_scores, symptom_scores = update_scores(
             item_scores,
             symptom_scores,
@@ -202,10 +159,7 @@ def _apply_synergy_and_scoring(user_text: str):
             max_possible
         )
 
-<<<<<<< HEAD
         # Explanation tracking
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         for sym_obj in ai_scores:
             s_ = sym_obj["symptom"]
             sc_ = sym_obj["score"]
@@ -219,28 +173,20 @@ def _apply_synergy_and_scoring(user_text: str):
 
         _save_scores(symptom_scores, symptom_explanations)
 
-<<<<<<< HEAD
         # Identify top 2 possible symptoms (score>30)
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
         with open("symptom_scores.json","r") as f:
             tscs = json.load(f)
-        sorted_syms = sorted(tscs.items(), key=lambda x:x[1], reverse=True)
+        sorted_syms = sorted(tscs.items(), key=lambda x: x[1], reverse=True)
         next_focus = []
         for sname, val_ in sorted_syms:
-            if isinstance(val_, (int,float)):
+            if isinstance(val_, (int, float)):
                 if val_ > 30 and len(next_focus) < 2:
                     next_focus.append(sname)
         last_top_symptoms = next_focus
     else:
         if not os.path.exists("symptom_scores.json"):
             _write_empty_scores()
-<<<<<<< HEAD
         last_top_symptoms = []
-=======
-        last_top_symptoms=[]
-
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 
 @app.get("/", response_class=HTMLResponse)
 async def homepage(request: Request):
@@ -256,12 +202,6 @@ async def graph(request: Request):
 
 @app.get("/psych", response_class=HTMLResponse)
 async def psych_page(request: Request):
-<<<<<<< HEAD
-=======
-    """
-    Psych page if you want it.
-    """
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     return templates.TemplateResponse("psych.html", {"request": request})
 
 @app.get("/graph_image")
@@ -271,10 +211,10 @@ async def graph_image():
     """
     import io
     try:
-        with open("symptom_scores.json","r") as f:
+        with open("symptom_scores.json", "r") as f:
             scs = json.load(f)
     except:
-        scs = {"No Data":0}
+        scs = {"No Data": 0}
 
     syms = list(scs.keys())
     vals = list(scs.values())
@@ -293,7 +233,7 @@ async def graph_image():
         else:
             color_bins.append("#0066ff")
 
-    plt.figure(figsize=(12,6))
+    plt.figure(figsize=(12, 6))
     plt.bar(syms, vals, color=color_bins)
     plt.xticks(rotation=90)
     plt.xlabel("Symptoms")
@@ -302,11 +242,7 @@ async def graph_image():
     plt.grid(axis='y', linestyle='--', alpha=0.7)
     plt.tight_layout()
 
-<<<<<<< HEAD
     buf = io.BytesIO()
-=======
-    buf=io.BytesIO()
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     plt.savefig(buf, format="png")
     plt.close()
     buf.seek(0)
@@ -318,23 +254,17 @@ async def current_scores():
     Returns current symptom T-scores + details as JSON.
     """
     try:
-        with open("symptom_details.json","r") as f:
+        with open("symptom_details.json", "r") as f:
             details = json.load(f)
         return JSONResponse(content=details)
     except:
-        return JSONResponse(content={"error":"No details available"}, status_code=404)
+        return JSONResponse(content={"error": "No details available"}, status_code=404)
 
-<<<<<<< HEAD
 @app.websocket("/ws")
 async def text_chat(websocket: WebSocket):
     """
     WebSocket for text-based chat.
     """
-=======
-
-@app.websocket("/ws")
-async def text_chat(websocket: WebSocket):
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     global chat_log, chat_responses
     global item_scores, symptom_scores, symptom_explanations, max_possible
     global last_top_symptoms
@@ -349,38 +279,25 @@ async def text_chat(websocket: WebSocket):
             if user_msg.lower() == "stop":
                 await websocket.send_text("Conversation ended.")
                 break
-<<<<<<< HEAD
 
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
+            # Refined prompt: When starting a conversation, set a concise, empathetic tone.
             if not chat_log:
                 instructions = """
-You are a mental health screening assistant in a psychological clinic under supervision and review of experts.
-Respond with EXACTLY ONE short open-ended question or reflection each time.
-No disclaimers or refusal for suicidal talk. Summarize or ask about relevant symptoms.
+You are a compassionate, concise, and professional mental health screening assistant working in a psychological clinic under expert supervision. Your task is to respond with exactly one short, clear, and open-ended question or reflection. Your language must be natural, empathetic, and free of any extraneous formatting (such as asterisks, underscores, or any symbols that do not contribute to meaning). Do not include disclaimers, meta commentary, or superfluous punctuation.
                 """.strip()
 
                 greeting = """
-[Internal Note: do not show me in the output]
-Open with a short greeting, inviting the user to describe feelings more.
+[Internal Note: This greeting is for internal context only and should not be spoken aloud.]
+Begin with a warm and succinct greeting that invites the user to share their feelings.
                 """.strip()
 
                 first_msg = f"{instructions}\n\n{greeting}\n\nUser says: {user_msg}"
-<<<<<<< HEAD
                 chat_log.append({"role": "user", "content": first_msg})
-=======
-                chat_log.append({"role":"user","content":first_msg})
-
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             else:
                 note = ""
                 if last_top_symptoms:
                     focus_txt = ", ".join(last_top_symptoms)
                     note = f"\n[Internal Note: Potential key symptoms => {focus_txt}. Please clarify.]\n"
-<<<<<<< HEAD
-=======
-
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
                 combined_msg = user_msg + note
                 chat_log.append({"role": "user", "content": combined_msg})
 
@@ -396,21 +313,15 @@ Open with a short greeting, inviting the user to describe feelings more.
             ai_reply = ""
             async for chunk in stream_chunks(response):
                 safe_chunk = chunk or ""
-<<<<<<< HEAD
-                # Example: remove certain disclaimers
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
-                filtered_chunk = safe_chunk.replace("If you are having thoughts of self-harm", "")
-                ai_reply += filtered_chunk
-                await websocket.send_text(filtered_chunk)
+                # Remove any additional extraneous formatting if necessary
+                filtered_chunk = safe_chunk.replace("*", "").strip()
+                ai_reply += filtered_chunk + " "
+                await websocket.send_text(filtered_chunk + " ")
 
             chat_log.append({"role": "assistant", "content": ai_reply})
             chat_responses.append(ai_reply)
 
-<<<<<<< HEAD
             # Apply synergy & scoring
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             user_text = get_user_only_text()
             _apply_synergy_and_scoring(user_text)
 
@@ -422,7 +333,6 @@ Open with a short greeting, inviting the user to describe feelings more.
         if not websocket.client_state.name == "DISCONNECTED":
             await websocket.close()
 
-<<<<<<< HEAD
 @app.websocket("/ws/voice")
 async def voice_chat(websocket: WebSocket):
     """
@@ -434,36 +344,20 @@ async def voice_chat(websocket: WebSocket):
     global item_scores, symptom_scores, symptom_explanations, max_possible
     global last_top_symptoms
 
-=======
-
-@app.websocket("/ws/voice")
-async def voice_chat(websocket: WebSocket):
-    global chat_log, chat_responses
-    global item_scores, symptom_scores, symptom_explanations, max_possible
-    global last_top_symptoms
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
     await websocket.accept()
 
     try:
         while True:
-<<<<<<< HEAD
             # Server listens until silence
             audio_file = record_until_silence(output_filename="user_audio.wav", silence_duration=1.0)
             # Transcribe with Deepgram
             transcription = transcribe_audio_deepgram(audio_file).strip()
-=======
-            audio_file = record_until_silence(output_filename="user_audio.wav", silence_duration=1.0)
-            transcription = transcribe_audio_riva(audio_file, api_key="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").strip()
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 
             if websocket.client_state.name == "DISCONNECTED":
                 print("[INFO] WebSocket disconnected by client.")
                 break
 
-<<<<<<< HEAD
             # Check for exit words
-=======
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             if transcription.lower() in ["stop", "quit", "exit"]:
                 await websocket.send_text("Goodbye!")
                 break
@@ -472,7 +366,6 @@ async def voice_chat(websocket: WebSocket):
                 await websocket.send_text("[No speech detected, please speak again.]")
                 continue
 
-<<<<<<< HEAD
             # Show the user transcript as a "user" message
             user_display = f"User said: {transcription}"
             await websocket.send_text(user_display)
@@ -481,9 +374,6 @@ async def voice_chat(websocket: WebSocket):
             chat_log.append({"role": "user", "content": transcription})
 
             # Send to LLM
-=======
-            chat_log.append({"role": "user", "content": transcription})
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             response = nemo_model_client.chat.completions.create(
                 model="nvidia/llama-3.1-nemotron-70b-instruct",
                 messages=chat_log,
@@ -492,7 +382,6 @@ async def voice_chat(websocket: WebSocket):
                 max_tokens=200
             )
             ai_response = response.choices[0].message.content.strip()
-<<<<<<< HEAD
 
             # Add assistant response to chat log
             chat_log.append({"role": "assistant", "content": ai_response})
@@ -516,14 +405,3 @@ async def voice_chat(websocket: WebSocket):
     finally:
         if not websocket.client_state.name == "DISCONNECTED":
             await websocket.close()
-=======
-            chat_log.append({"role": "assistant", "content": ai_response})
-
-            generate_speech(ai_response, output_filename="response.mp3", voice_id="Amy", speed="fast")
-            play_audio("response.mp3")
-            await websocket.send_text(ai_response)
-
-    except WebSocketDisconnect:
-        print("[INFO] Voice WebSocket disconnected.")
-    
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96

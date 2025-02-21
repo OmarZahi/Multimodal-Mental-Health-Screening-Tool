@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chatbot</title>
+    <!-- Bootstrap CSS -->
     <link
       href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css"
       rel="stylesheet"
@@ -18,37 +19,24 @@
             display: flex;
             flex-direction: column;
             overflow-y: auto;
-            padding: 10px;
-            max-height: 70vh;
         }
         .chat-message {
             max-width: 60%;
             word-wrap: break-word;
-            margin-bottom: 10px;
-            padding: 10px;
-            border-radius: 15px;
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 5px;
             clear: both;
-            position: relative;
         }
         .chat-message.user-input {
             background-color: #87dde3;
-<<<<<<< HEAD
             float: right;
-=======
-            align-self: flex-end; 
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             text-align: left;
-            border-bottom-right-radius: 0; 
         }
         .chat-message.ai-response {
             background-color: #ffdbdb;
-<<<<<<< HEAD
             float: left;
-=======
-            align-self: flex-start; 
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             text-align: left;
-            border-bottom-left-radius: 0; 
         }
         #footer {
             position: fixed;
@@ -67,6 +55,7 @@
 <body>
     {% include 'navbar.html' %}
     {% block content %}{% endblock %}
+    <!-- Bootstrap Bundle JS -->
     <script
       src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
       crossorigin="anonymous">

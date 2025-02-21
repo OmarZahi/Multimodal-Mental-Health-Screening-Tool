@@ -1,6 +1,5 @@
 {% extends 'layout.html' %}
 {% block content %}
-<<<<<<< HEAD
 <div class="container mt-5">
   <h3>Voice Chat with the Screening Tool</h3>
 
@@ -51,63 +50,6 @@
     var p = document.createElement("p");
     p.textContent = "[Voice chat closed]";
     voiceChatHistory.appendChild(p);
-=======
-<div class="container mt-5 text-center">
-  <h3>Voice Interaction Mode</h3>
-  <p>Speak when prompted. Responses will be read aloud.</p>
-
-  <div id="conversationStatus" class="alert alert-info mt-3">
-    <p>Conversation in progress...</p>
-  </div>
-
-  <div id="voiceResponses" class="text-start mt-4" style="height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px;">
-    <p><em>Conversation history will appear here...</em></p>
-  </div>
-
-  <button
-    class="btn btn-danger mt-3"
-    id="endConversationButton"
-    type="button"
-  >
-    End Conversation
-  </button>
-</div>
-
-<script>
-  const ws = new WebSocket("ws://" + window.location.host + "/ws/voice");
-  const voiceResponsesDiv = document.getElementById("voiceResponses");
-  const endButton = document.getElementById("endConversationButton");
-
-  ws.onopen = function () {
-    console.log("WebSocket connected.");
-    document.getElementById("conversationStatus").classList.add("alert-success");
-    document.getElementById("conversationStatus").textContent = "You can now speak to the assistant.";
-  };
-
-  ws.onmessage = function (event) {
-    const response = event.data;
-
-    const responseElement = document.createElement("p");
-    responseElement.textContent = response;
-    voiceResponsesDiv.appendChild(responseElement);
-    voiceResponsesDiv.scrollTop = voiceResponsesDiv.scrollHeight;
-  };
-
-  ws.onclose = function () {
-    console.log("WebSocket closed.");
-    document.getElementById("conversationStatus").classList.replace("alert-success", "alert-danger");
-    document.getElementById("conversationStatus").textContent = "Conversation has ended.";
-  };
-
-  ws.onerror = function (error) {
-    console.error("WebSocket error:", error);
-  };
-
-  endButton.onclick = function () {
-    ws.close();
-    alert("Conversation ended. Redirecting to the T-score graph...");
-    window.location.href = "/graph";
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
   };
 </script>
 {% endblock %}

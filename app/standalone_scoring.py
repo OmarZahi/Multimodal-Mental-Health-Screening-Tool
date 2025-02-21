@@ -3,11 +3,7 @@ from openai import OpenAI
 
 scoring_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-<<<<<<< HEAD
     api_key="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"
-=======
-    api_key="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"
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
 )
 
 
@@ -93,7 +89,6 @@ IDAS_SYMPTOM_DESCRIPTIONS = {
         )
     }
 
-
 def score_conversation_final(conversation_text: str, demographics_text:str="") -> list:
     """
     Uses an LLM to analyze user text + demographics, returning a JSON array of symptom info.
@@ -155,10 +150,6 @@ No disclaimers or code fences.
         content = response.choices[0].message.content.strip()
 
         def try_fix_json(txt: str) -> list:
-<<<<<<< HEAD
-=======
-            
->>>>>>> b5438c9a84205d64d24036f5de36835f00ac2d96
             txt_fixed = txt.replace("'", '"')
             return json.loads(txt_fixed)
 
