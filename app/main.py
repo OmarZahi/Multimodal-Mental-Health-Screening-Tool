@@ -53,9 +53,6 @@ max_possible = {}
 last_top_symptoms = []
 
 def get_user_only_text() -> str:
-    """
-    Returns the concatenated text from user messages in chat_log.
-    """
     user_lines = []
     for entry in chat_log:
         if entry["role"] == "user":
@@ -90,9 +87,6 @@ def _write_empty_scores():
         json.dump({"error":"No details yet"}, f, indent=4)
 
 async def stream_chunks(resp):
-    """
-    Helper generator for streaming responses from the model.
-    """
     for chunk in resp:
         if chunk and chunk.choices and len(chunk.choices) > 0:
             delta = chunk.choices[0].delta
@@ -102,10 +96,6 @@ async def stream_chunks(resp):
             yield ""
 
 def _apply_synergy_and_scoring(user_text: str):
-    """
-    Calls the LLM-based scoring function, updates global item/symptom scores,
-    writes them to JSON, and sets last_top_symptoms for the next step.
-    """
     global item_scores, symptom_scores, symptom_explanations, max_possible
     global last_top_symptoms
 
