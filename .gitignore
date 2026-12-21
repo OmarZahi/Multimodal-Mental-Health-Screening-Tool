@@ -1,2 +1,17 @@
 data
 venv
+
+# Local credentials and generated files
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+.venv/
+chroma_db_dir/
+conversation_data.txt
+patient_data.txt
+symptom_scores.json
+symptom_details.json
+*.wav
+*.mp3

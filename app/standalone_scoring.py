@@ -1,9 +1,10 @@
+import os
 import json
 from openai import OpenAI
 
 scoring_model_client = OpenAI(
     base_url="https://integrate.api.nvidia.com/v1",
-    api_key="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"
+    api_key=os.environ["NVIDIA_API_KEY"]
 )
 
 

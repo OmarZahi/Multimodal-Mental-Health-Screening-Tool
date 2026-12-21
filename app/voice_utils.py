@@ -1,3 +1,4 @@
+import os
 import requests
 import sounddevice as sd
 import numpy as np
@@ -6,13 +7,15 @@ from playsound import playsound
 import time
 
 # Replace with your actual ElevenLabs API key and desired Voice ID
-ELEVENLABS_API_KEY = "sk_7a1290b4eaa3b1a4db6658d55e609f1ebf961edd15a53482"
+ELEVENLABS_API_KEY = os.getenv("ELEVENLABS_API_KEY")
 VOICE_ID = "iCrDUkL56s3C8sCRl7wb"
 
 # Replace with your actual Deepgram API key
-DEEPGRAM_API_KEY = "f3e3d16ce88e0acee868fe02f613277eca21d59f"
+DEEPGRAM_API_KEY = os.getenv("DEEPGRAM_API_KEY")
 
 def text_to_speech_elevenlabs(text, output_filename="response.mp3"):
+    if not ELEVENLABS_API_KEY:
+        raise RuntimeError("Set ELEVENLABS_API_KEY to use voice mode.")
     """
     Generate TTS via ElevenLabs and save to an MP3 file.
     """
@@ -84,6 +87,8 @@ def record_until_silence(output_filename="user_audio.wav", silence_duration=1.0,
     return output_filename
 
 def transcribe_audio_deepgram(filename):
+    if not DEEPGRAM_API_KEY:
+        raise RuntimeError("Set DEEPGRAM_API_KEY to use voice mode.")
     """
     Send the recorded WAV file to Deepgram for speech-to-text transcription.
     """
